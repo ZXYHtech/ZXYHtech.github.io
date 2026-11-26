@@ -8,7 +8,7 @@ const state = {
   adminTab: 'products',
   route: '', review: false, reviewMode: 'area', annotations: [], selection: null,
   zyaSerialCleanup: null,
-  theme: document.documentElement.dataset.theme || 'rf-dark'
+  theme: document.documentElement.dataset.theme || 'cosy'
 };
 
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -36,7 +36,7 @@ const productDisplayImage = product => PRODUCT_DISPLAY_IMAGES[product?.slug]
   : resolveContentUrl(product?.image_url || '');
 if (launchParams.get('embed') === 'zya1000') document.body.classList.add('embed-mode');
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-addEventListener('load',()=>navigator.serviceWorker.register(sitePath('service-worker.js?v=1.36.1'),{updateViaCache:'none'}).catch(()=>{}));
+addEventListener('load',()=>navigator.serviceWorker.register(sitePath('service-worker.js?v=1.37.0'),{updateViaCache:'none'}).catch(()=>{}));
 }
 function updateOnlineState(){document.body.classList.toggle('is-offline',!navigator.onLine)}
 addEventListener('online',updateOnlineState);addEventListener('offline',updateOnlineState);updateOnlineState();
@@ -54,13 +54,13 @@ function updateThemeControls() {
   });
 }
 function applyTheme(theme,{announce=true}={}) {
-  state.theme=THEMES.has(theme)?theme:'rf-dark';
+  state.theme=THEMES.has(theme)?theme:'cosy';
   document.documentElement.dataset.theme=state.theme;
-  try{localStorage.setItem('zya-theme',state.theme)}catch(_){}
+  if(announce){try{localStorage.setItem('zya-theme',state.theme)}catch(_){}}
   const colors={'rf-dark':'#07120f',cosy:'#f5f4f8','lab-light':'#eef4f8',contrast:'#000000'};
   $('meta[name="theme-color"]')?.setAttribute('content',colors[state.theme]);
   updateThemeControls();
-  if(announce)toast(`已切换为 ${{'rf-dark':'射频深色',cosy:'Cosy 灵感','lab-light':'工程浅色',contrast:'高对比'}[state.theme]} 风格`);
+  if(announce)toast(`已切换为 ${{'rf-dark':'射频深色',cosy:'Cosy 商店','lab-light':'工程浅色',contrast:'高对比'}[state.theme]} 风格`);
 }
 applyTheme(state.theme,{announce:false});
 
@@ -271,20 +271,61 @@ function compactProductLink(product){
 async function renderHome() {
   await ensureCatalog();
   await loadAvailability();
-  app.innerHTML = `<div class="page" data-module="home">
-    <section class="hero" data-review-id="home.hero"><div><span class="eyebrow">INTERACTIVE RF PRODUCT EXPERIENCE</span><h1 class="page-title">不用翻说明书，<br><em>直接把产品用起来。</em></h1>
-      <p class="lead">选型、购买、接线、设置、教程和资料都集中在一个页面。网页、手机与 ZYA1000 使用同一套产品知识。</p>
-      <div class="hero-actions"><a class="button primary" href="#products">浏览射频产品 →</a><a class="button secondary" href="#selector">开始智能选型</a></div>
-      <div class="hero-metrics"><div><b>4 类</b><small>核心射频模块</small></div><div><b>一站式</b><small>购买到售后</small></div><div><b>多端</b><small>Web / ZYA1000</small></div></div>
-    </div>${productVisual(state.products[0], false)}</section>
-    <section class="task-grid" data-review-id="home.tasks">
-      <a class="task-card" href="#selector"><span class="task-icon">⌁</span><h3>我需要选产品</h3><p>根据频率、功能和目标参数快速筛选。</p></a>
-      <a class="task-card" href="#product/zya-dat-63"><span class="task-icon">◫</span><h3>第一次使用</h3><p>跟随互动步骤完成供电、接线和设置。</p></a>
-      <a class="task-card" href="#downloads"><span class="task-icon">⇩</span><h3>我要下载资料</h3><p>按型号定位手册、图纸、报告和软件。</p></a>
-      <a class="task-card" href="#support"><span class="task-icon">◎</span><h3>遇到使用问题</h3><p>按现象排查，或把设备信息提交给我们。</p></a>
+  const attenuator = state.products.find(product => product.slug === 'zya-dat-63');
+  const controller = state.products.find(product => product.slug === 'zyc100-controller');
+  const featured = [...new Set([attenuator, controller, ...state.products.filter(product => product.featured), ...state.products])].filter(Boolean).slice(0, 3);
+  const image = attenuator ? productDisplayImage(attenuator) : '';
+  app.innerHTML = `<div class="page shop-home" data-module="home">
+    <section class="shop-hero" data-review-id="home.hero">
+      <div class="shop-hero-copy">
+        <span class="shop-kicker">ZXYH 射频商店</span>
+        <h1>从一块模块<br>搭起<span>射频链路</span></h1>
+        <p>选购衰减器、控制器与射频模块。从台架调试到自动化测试，按实际任务搭配。</p>
+        <div class="shop-actions"><a class="button primary" href="#products">浏览产品</a><a class="button secondary" href="#selector">智能选型</a></div>
+      </div>
+      ${image ? `<a class="shop-showcase" href="#product/${attenuator.slug}" data-review-id="home.hero.product">
+        <div class="shop-showcase-head"><span class="shop-showcase-label"><strong>ZYE660</strong><span>数字程控射频衰减器</span></span><span class="shop-showcase-cta">查看详情</span></div>
+        <div class="shop-showcase-visual"><img src="${escapeHtml(image)}" alt="ZYE660 数字程控衰减模块" width="1023" height="726" fetchpriority="high"></div>
+        <dl class="shop-specs">
+          <div><dt>工作频段</dt><dd>${escapeHtml(attenuator.specs?.['工作频段'] || '9 kHz–6 GHz')}</dd></div>
+          <div><dt>衰减范围</dt><dd>${escapeHtml(attenuator.specs?.['衰减范围'] || '0–31.75 dB')}</dd></div>
+          <div><dt>最小步进</dt><dd>${escapeHtml(attenuator.specs?.['最小步进'] || '0.25 dB')}</dd></div>
+        </dl>
+      </a>` : ''}
     </section>
-    <section style="margin-top:90px" data-review-id="home.featured"><div class="section-head"><div><span class="eyebrow">FEATURED PRODUCTS</span><h2>从热门产品开始</h2></div><a href="#products">查看全部 →</a></div><div class="product-grid">${state.products.slice(0,3).map(productCard).join('')}</div></section>
+    <nav class="shop-shortcuts" aria-label="商店常用入口" data-review-id="home.tasks">
+      <a href="#compare"><strong>产品对比</strong><span>并排核对关键参数</span></a>
+      <a href="#tutorials"><strong>操作指导</strong><span>查看接线与配置步骤</span></a>
+      <a href="#downloads"><strong>资料下载</strong><span>按型号找说明书和软件</span></a>
+      <a href="#support"><strong>技术支持</strong><span>咨询选型、接线和定制</span></a>
+    </nav>
+    <section class="shop-section" data-review-id="home.featured" aria-labelledby="shop-featured-title">
+      <div class="section-head"><h2 id="shop-featured-title">推荐产品</h2><a href="#products">查看全部产品</a></div>
+      <div class="product-grid">${featured.map(productCard).join('')}</div>
+    </section>
+    ${attenuator ? `<section class="shop-section shop-config" aria-labelledby="shop-config-title" data-review-id="home.configuration">
+      <div class="shop-config-copy"><h2 id="shop-config-title">按使用场景选配置</h2><p>围绕 ZYE660 数字衰减模块，选择适合当前测试方式的组合。</p>
+        <fieldset class="shop-scenarios">
+          <legend class="shop-visually-hidden">选择测试场景</legend>
+          <label><input type="radio" name="shop-scenario" value="module" checked><span>实验台 / 嵌入集成</span></label>
+          <label><input type="radio" name="shop-scenario" value="portable"><span>移动 / 现场测试</span></label>
+          <label><input type="radio" name="shop-scenario" value="automated"><span>电脑 / 自动化测试</span></label>
+        </fieldset>
+      </div>
+      <div class="shop-config-result" aria-live="polite">
+        <article data-shop-scenario="module"><h3>ZYE660 单模块</h3><p>使用拨码或外部 SPI 调节衰减。核对实物型号后，选择电源直供款 P 或外接电池充电款 C。</p><a href="#product/zya-dat-63">查看模块与供电规格</a></article>
+        <article data-shop-scenario="portable" hidden><h3>ZYE660-M 内置电池款</h3><p>用机身拨码做现场衰减调节，通过 Type-C 补电。需要屏幕或拨杆操作时可选配 ZYC100。</p><a href="#product/zya-dat-63">查看离线版</a></article>
+        <article data-shop-scenario="automated" hidden><h3>ZYE660 + ZYC100 + ZYA1000</h3><p>由 ZYC100 控制衰减模块，电脑运行 ZYA1000 完成同步控制、日志记录和自动化测试。</p><a href="#product/zyc100-controller">查看控制器和上位机</a></article>
+      </div>
+    </section>` : ''}
   </div>`;
+  const scenarios = $('.shop-scenarios', app);
+  scenarios?.addEventListener('change', event => {
+    if (event.target.name !== 'shop-scenario') return;
+    $$('[data-shop-scenario]', app).forEach(panel => {
+      panel.hidden = panel.dataset.shopScenario !== event.target.value;
+    });
+  });
 }
 
 async function renderProducts(initialCategory = '') {
