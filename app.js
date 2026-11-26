@@ -27,6 +27,29 @@ const resolveContentUrl = path => {
   if(runtime.apiBaseUrl&&/^\/?(?:api|uploads)\//i.test(value))return apiPath(value.startsWith('/')?value:`/${value}`);
   return sitePath(value);
 };
+const ZYE660_VARIANT_SPECS = Object.freeze({
+  board: '33 × 33 mm',
+  thickness: '1.6 mm',
+  portableCase: '36.5 × 36.5 × 18 mm',
+  current: '0.50 mA',
+  power: '约 1.75 mW',
+  testVoltage: '3.50 V',
+  reference: 'https://item.taobao.com/item.htm?id=826154573117'
+});
+
+function productSpecs(product) {
+  const specs = product.specs || {};
+  if (product.model !== 'ZYE660') return specs;
+  const v = ZYE660_VARIANT_SPECS;
+  return {
+    ...specs,
+    模块尺寸: `单模块 ${v.board}，PCB 板厚 ${v.thickness}（不含连接器）`,
+    'ZYE660-M 外壳尺寸': `${v.portableCase}（不含 SMA 接头）`,
+    'ZYE660-M 典型工作电流': `${v.current} @ ${v.testVoltage}`,
+    'ZYE660-M 典型工作功耗': `${v.power} @ ${v.testVoltage}，随并行拨码组合变化`
+  };
+}
+
 const PRODUCT_DISPLAY_IMAGES = Object.freeze({
   'zya-dat-63': 'assets/products/zye660-cutout-v1.png?v=1.7.5',
   'zyc100-controller': 'assets/products/zyc100-cutout-v3.png?v=1.16.2'
@@ -36,7 +59,7 @@ const productDisplayImage = product => PRODUCT_DISPLAY_IMAGES[product?.slug]
   : resolveContentUrl(product?.image_url || '');
 if (launchParams.get('embed') === 'zya1000') document.body.classList.add('embed-mode');
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-addEventListener('load',()=>navigator.serviceWorker.register(sitePath('service-worker.js?v=1.37.0'),{updateViaCache:'none'}).catch(()=>{}));
+addEventListener('load',()=>navigator.serviceWorker.register(sitePath('service-worker.js?v=1.37.1'),{updateViaCache:'none'}).catch(()=>{}));
 }
 function updateOnlineState(){document.body.classList.toggle('is-offline',!navigator.onLine)}
 addEventListener('online',updateOnlineState);addEventListener('offline',updateOnlineState);updateOnlineState();
@@ -272,6 +295,7 @@ async function renderHome() {
   await ensureCatalog();
   await loadAvailability();
   const attenuator = state.products.find(product => product.slug === 'zya-dat-63');
+  const variant = ZYE660_VARIANT_SPECS;
   const controller = state.products.find(product => product.slug === 'zyc100-controller');
   const featured = [...new Set([attenuator, controller, ...state.products.filter(product => product.featured), ...state.products])].filter(Boolean).slice(0, 3);
   const image = attenuator ? productDisplayImage(attenuator) : '';
@@ -284,12 +308,16 @@ async function renderHome() {
         <div class="shop-actions"><a class="button primary" href="#products">浏览产品</a><a class="button secondary" href="#selector">智能选型</a></div>
       </div>
       ${image ? `<a class="shop-showcase" href="#product/${attenuator.slug}" data-review-id="home.hero.product">
-        <div class="shop-showcase-head"><span class="shop-showcase-label"><strong>ZYE660</strong><span>数字程控射频衰减器</span></span><span class="shop-showcase-cta">查看详情</span></div>
-        <div class="shop-showcase-visual"><img src="${escapeHtml(image)}" alt="ZYE660 数字程控衰减模块" width="1023" height="726" fetchpriority="high"></div>
+        <div class="shop-showcase-head"><span class="shop-showcase-label"><strong>ZYE660-M</strong><span>内置电池便携套餐</span></span><span class="shop-showcase-cta">查看详情</span></div>
+        <div class="shop-showcase-visual"><img src="${escapeHtml(image)}" alt="ZYE660-M 白壳内置电池数字衰减器套餐" width="1023" height="726" fetchpriority="high"></div>
         <dl class="shop-specs">
           <div><dt>工作频段</dt><dd>${escapeHtml(attenuator.specs?.['工作频段'] || '9 kHz–6 GHz')}</dd></div>
           <div><dt>衰减范围</dt><dd>${escapeHtml(attenuator.specs?.['衰减范围'] || '0–31.75 dB')}</dd></div>
           <div><dt>最小步进</dt><dd>${escapeHtml(attenuator.specs?.['最小步进'] || '0.25 dB')}</dd></div>
+        </dl>
+        <dl class="shop-specs shop-package-specs">
+          <div><dt>外壳尺寸 · 不含 SMA</dt><dd>${variant.portableCase}</dd></div>
+          <div><dt>典型工作功耗</dt><dd>${variant.power}</dd></div>
         </dl>
       </a>` : ''}
     </section>
@@ -313,8 +341,8 @@ async function renderHome() {
         </fieldset>
       </div>
       <div class="shop-config-result" aria-live="polite">
-        <article data-shop-scenario="module"><h3>ZYE660 单模块</h3><p>使用拨码或外部 SPI 调节衰减。核对实物型号后，选择电源直供款 P 或外接电池充电款 C。</p><a href="#product/zya-dat-63">查看模块与供电规格</a></article>
-        <article data-shop-scenario="portable" hidden><h3>ZYE660-M 内置电池款</h3><p>用机身拨码做现场衰减调节，通过 Type-C 补电。需要屏幕或拨杆操作时可选配 ZYC100。</p><a href="#product/zya-dat-63">查看离线版</a></article>
+        <article data-shop-scenario="module"><h3>ZYE660 单模块</h3><p>PCB 为 ${variant.board}，板厚 ${variant.thickness}，尺寸不含连接器。可按供电方式选直供款 P 或外接锂电充电款 C。</p><a href="#product/zya-dat-63">查看模块与供电规格</a></article>
+        <article data-shop-scenario="portable" hidden><h3>ZYE660-M 内置电池套餐</h3><p>白壳内置锂电池，通过 Type-C 充电，可独立拨码调节。典型工作电流 ${variant.current}（${variant.testVoltage}），功耗随并行拨码组合变化。</p><a href="#product/zya-dat-63">查看离线版</a></article>
         <article data-shop-scenario="automated" hidden><h3>ZYE660 + ZYC100 + ZYA1000</h3><p>由 ZYC100 控制衰减模块，电脑运行 ZYA1000 完成同步控制、日志记录和自动化测试。</p><a href="#product/zyc100-controller">查看控制器和上位机</a></article>
       </div>
     </section>` : ''}
@@ -360,16 +388,19 @@ async function renderProducts(initialCategory = '') {
 async function renderCompare() {
   await ensureCatalog();
   const selected = state.compare.map(id => state.products.find(p => p.id === id)).filter(Boolean);
-  const allSpecs = [...new Set(selected.flatMap(p => Object.keys(p.specs || {})))];
+  const specsByProduct = selected.map(productSpecs);
+  const allSpecs = [...new Set(specsByProduct.flatMap(Object.keys))];
   app.innerHTML = `<div class="page" data-module="compare"><span class="eyebrow">PRODUCT COMPARISON</span><h1 class="page-title">把关键差异放在<br><em>同一张表里</em></h1>
     <div class="compare-bar" data-review-id="compare.selection"><div>${selected.length ? selected.map(p=>`<span class="compare-pill">${escapeHtml(p.model)} <button data-compare="${p.id}" aria-label="移除">×</button></span>`).join('') : '<span style="color:var(--muted)">还没有选择产品</span>'}</div><a class="button secondary" href="#products">${selected.length?'继续添加':'前往产品中心'}</a></div>
     ${selected.length < 2 ? '<div class="empty panel">请至少添加两款产品进行对比，最多可同时选择三款。</div>' : `<div class="comparison-wrap" data-review-id="compare.table"><table class="comparison-table"><thead><tr><th>比较项目</th>${selected.map(p=>`<th><a href="#product/${p.slug}">${escapeHtml(p.model)}</a></th>`).join('')}</tr></thead><tbody>
       <tr><td>产品名称</td>${selected.map(p=>`<td>${escapeHtml(p.name)}</td>`).join('')}</tr><tr><td>销售价格</td>${selected.map(p=>`<td><b>${priceLabel(p.price)}</b></td>`).join('')}</tr><tr><td>产品类型</td>${selected.map(p=>`<td>${escapeHtml(p.category_code)}</td>`).join('')}</tr>
-      ${allSpecs.map(key=>`<tr><td>${escapeHtml(key)}</td>${selected.map(p=>`<td>${escapeHtml(p.specs?.[key] || '—')}</td>`).join('')}</tr>`).join('')}
+      ${allSpecs.map(key=>`<tr><td>${escapeHtml(key)}</td>${specsByProduct.map(specs=>`<td>${escapeHtml(specs[key] || '—')}</td>`).join('')}</tr>`).join('')}
       <tr><td>操作</td>${selected.map(p=>`<td><a class="button secondary compact" href="#product/${p.slug}">查看详情</a> <button class="button primary compact" data-add-cart="${p.id}">加入清单</button></td>`).join('')}</tr>
     </tbody></table></div>`}</div>`;
 }
-function zye660Essentials(){return `<section class="zye660-essentials" data-review-id="product.zye660.essentials"><div class="section-head"><div><span class="eyebrow">BEFORE POWER ON</span><h2>先确认版本，再接电源</h2></div><p>外形相似，但允许的供电方式不同</p></div><div class="zye-version-grid"><article><b>P</b><h3>电源直供款</h3><strong>3.4–20 V DC</strong><p>XH2.54 或 Type-C 二选一供电；没有充电和低电检测功能。</p></article><article><b>C</b><h3>锂电充电款</h3><strong>4.2 V 锂电池</strong><p>Type-C 接入 3.4–7 V 充电，支持边充边用但不推荐。</p></article><article><b>M</b><h3>内置电池款</h3><strong>内置锂电池</strong><p>使用方式同 C 款，通过 Type-C 充电，无需外接电池。</p></article></div><div class="zye-mode-grid"><article><span>01</span><div><b>并行拨码</b><p>第 1 位 PS 往下拨为 0；第 2–8 位往上拨为 ON，衰减量为各档位之和。</p></div></article><article><span>02</span><div><b>SPI 串行</b><p>第 1 位 PS 往上拨为 1；通过 SI、CLK、LE 传输 8 位数据，目标衰减乘以 4 得到控制码。</p></div></article></div><div class="zye-warning-grid"><div><b>不是自动功率控制器</b><span>设定的是相对衰减变化量，不会自动输出指定功率。</span></div><div><b>不支持直流偏置输入</b><span>最低工作频率为 9 kHz，RF IN 不可叠加直流电压。</span></div><div><b>以实际测量为准</b><span>器件存在衰减误差与相位误差，精密应用应使用仪器校准。</span></div></div></section>`}
+function zye660Essentials(){
+  const v = ZYE660_VARIANT_SPECS;
+  return `<section class="zye660-essentials" data-review-id="product.zye660.essentials"><div class="section-head"><div><span class="eyebrow">BEFORE POWER ON</span><h2>先确认版本，再接电源</h2></div><p>外形相似，但允许的供电方式不同</p></div><div class="zye-version-grid"><article><b>P</b><h3>电源直供款</h3><strong>3.4–20 V DC</strong><p>XH2.54 或 Type-C 二选一供电；没有充电和低电检测功能。</p></article><article><b>C</b><h3>锂电充电款</h3><strong>4.2 V 锂电池</strong><p>Type-C 接入 3.4–7 V 充电，支持边充边用但不推荐。</p></article><article><b>M</b><h3>内置电池便携套餐</h3><strong>Type-C 充电 · 3.4–7 V DC</strong><p>白壳内置锂电池，支持脱机拨码。典型工作点为 ${v.testVoltage}、${v.current}，折合 ${v.power}。实际功耗随并行拨码组合变化。</p><p><a href="${v.reference}" target="_blank" rel="noopener">查看品牌商品规格与测量图</a></p></article></div><div class="zye-mode-grid"><article><span>01</span><div><b>并行拨码</b><p>第 1 位 PS 往下拨为 0；第 2–8 位往上拨为 ON，衰减量为各档位之和。</p></div></article><article><span>02</span><div><b>SPI 串行</b><p>第 1 位 PS 往上拨为 1；通过 SI、CLK、LE 传输 8 位数据，目标衰减乘以 4 得到控制码。</p></div></article></div><div class="zye-warning-grid"><div><b>不是自动功率控制器</b><span>设定的是相对衰减变化量，不会自动输出指定功率。</span></div><div><b>不支持直流偏置输入</b><span>最低工作频率为 9 kHz，RF IN 不可叠加直流电压。</span></div><div><b>以实际测量为准</b><span>器件存在衰减误差与相位误差，精密应用应使用仪器校准。</span></div></div></section>`}
 
 const PRODUCT_RELATIONS={
   'zya-dat-63':['zyc100-controller','zya-lna-6000','zya-pd-4'],
@@ -436,7 +467,7 @@ async function renderProduct(slug) {
       <div class="capabilities">${product.capabilities.map(x=>`<span>${escapeHtml(x)}</span>`).join('')}</div>
       <div class="detail-buy"><div><small class="stock">${a.available ? '● 当前可售' : '○ 请询价'} · ${escapeHtml(a.mode)}库存 ${escapeHtml(a.quantity)}</small><div class="price">${priceLabel(product.price)}</div></div>${product.slug==='zyc100-controller'?'<button class="button secondary" type="button" data-try-zyc100>先体验</button>':''}<button class="button ghost favorite-detail ${state.favorites.includes(product.id)?'active':''}" data-favorite="${product.id}" aria-pressed="${state.favorites.includes(product.id)}"><span>♥</span><span data-favorite-label>${state.favorites.includes(product.id)?'已收藏':'收藏'}</span></button><button class="button primary" data-add-cart="${product.id}">加入购买清单</button></div>
       <div class="tab-row"><button class="active">关键参数</button><button onclick="document.querySelector('#tutorial-section').scrollIntoView()">快速指导</button>${publicResources.length?`<button onclick="document.querySelector('#document-section').scrollIntoView()">资料</button>`:''}</div>
-      <table class="spec-table" data-review-id="product.${product.slug}.specs">${Object.entries(product.specs).map(([k,v])=>`<tr><td>${escapeHtml(k)}</td><td>${escapeHtml(v)}</td></tr>`).join('')}</table>
+      <table class="spec-table" data-review-id="product.${product.slug}.specs">${Object.entries(productSpecs(product)).map(([k,v])=>`<tr><td>${escapeHtml(k)}</td><td>${escapeHtml(v)}</td></tr>`).join('')}</table>
     </section></div>
     ${product.slug==='zyc100-controller' && window.zyc100Story ? window.zyc100Story() : ''}
     ${controllerSimulatorEmbed(product)}
