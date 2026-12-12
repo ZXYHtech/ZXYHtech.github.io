@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" content="#f5f4f8">
   <meta name="description" content="ZXYH 产品数字服务平台，提供射频模块选购、智能说明书、资料下载、订单查询和技术支持。">
   <script>
     (() => {
-      let theme = 'lab-light';
+      let theme = 'cosy';
       try {
         const saved = localStorage.getItem('zya-theme');
         if (['rf-dark', 'cosy', 'lab-light', 'contrast'].includes(saved)) theme = saved;
@@ -15,8 +15,8 @@
       document.documentElement.dataset.theme = theme;
     })();
   </script>
-  <link rel="manifest" href="./manifest.webmanifest?v=1.38.0">
-  <link rel="icon" href="./icon.svg?v=1.38.0" type="image/svg+xml">
+  <link rel="manifest" href="./manifest.webmanifest?v=1.39.0">
+  <link rel="icon" href="./legacy/assets/zxyh-logo-cutout-v1.png" type="image/png">
   <title>ZXYH 产品数字服务平台</title>
   <link rel="stylesheet" href="./styles.css?v=1.24.0">
   <link rel="stylesheet" href="./support.css?v=1.24.0">
@@ -38,17 +38,17 @@
   <link rel="stylesheet" href="./products.css?v=1.24.0">
   <link rel="stylesheet" href="./web-serial.css?v=1.24.0">
   <link rel="stylesheet" href="./hybrid.css?v=1.29.1">
-  <link rel="stylesheet" href="./shop-home.css?v=1.38.0">
+  <link rel="stylesheet" href="./shop-home.css?v=1.39.0">
   <style>.review-toolbar:not(.active){opacity:0;pointer-events:none}</style>
-  <link rel="stylesheet" href="./interface.css?v=1.38.0">
+  <link rel="stylesheet" href="./interface.css?v=1.39.0">
 </head>
 <body>
   <div class="ambient ambient-a"></div><div class="ambient ambient-b"></div>
   <div class="offline-indicator" role="status">当前处于离线状态，部分实时数据暂不可用。</div>
   <header class="site-header" data-review-id="global.header">
     <a class="brand" href="#home" aria-label="返回首页">
-      <span class="brand-mark"><svg aria-hidden="true" viewBox="0 0 44 38" width="44" height="38" fill="currentColor"><path d="M9 2H44L14 29H33L26 36H0L30 9H2Z"/><path d="M10 13h11L3 29zm24 12H23l18-16z" opacity=".62"/></svg></span>
-      <span><b>ZXYH</b><small>智行远航科技</small></span>
+      <img class="brand-logo" src="./legacy/assets/zxyh-logo-cutout-v1.png" alt="智行远航科技标志" width="78" height="52">
+      <span><b>智行远航科技</b><small>产品数字服务平台</small></span>
     </a>
     <nav class="desktop-nav" aria-label="主导航">
       <a href="#home">首页</a><a href="#products">产品中心</a><a href="#compare">产品对比</a><a href="#selector">智能选型</a><a href="#tutorials">专业指导</a>
@@ -71,8 +71,8 @@
     <p>访客可以按自己的阅读习惯选择界面风格，选择会自动保存在当前浏览器。</p>
     <div class="theme-options">
       <button type="button" class="theme-option" data-theme-choice="rf-dark"><span class="theme-preview preview-rf"><i></i><i></i><i></i></span><span><b>射频深色</b><small>深色仪器界面 · 专业射频风格</small></span><em>✓</em></button>
-      <button type="button" class="theme-option" data-theme-choice="cosy"><span class="theme-preview preview-cosy"><i></i><i></i><i></i></span><span><b>Cosy 商店</b><small>柔和配色 · 内容卡片 · 商店布局</small></span><em>✓</em></button>
-      <button type="button" class="theme-option" data-theme-choice="lab-light"><span class="theme-preview preview-lab"><i></i><i></i><i></i></span><span><b>实验室白 · 默认</b><small>纯白背景 · 适合选型和阅读</small></span><em>✓</em></button>
+      <button type="button" class="theme-option" data-theme-choice="cosy"><span class="theme-preview preview-cosy"><i></i><i></i><i></i></span><span><b>Cosy 商店 · 默认</b><small>柔和配色 · 内容卡片 · 商店布局</small></span><em>✓</em></button>
+      <button type="button" class="theme-option" data-theme-choice="lab-light"><span class="theme-preview preview-lab"><i></i><i></i><i></i></span><span><b>实验室白</b><small>纯白背景 · 适合选型和阅读</small></span><em>✓</em></button>
       <button type="button" class="theme-option" data-theme-choice="contrast"><span class="theme-preview preview-contrast"><i></i><i></i><i></i></span><span><b>高对比度</b><small>醒目文字 · 清晰边界 · 辅助阅读</small></span><em>✓</em></button>
     </div>
   </aside>
@@ -81,7 +81,7 @@
 
   <footer data-review-id="global.footer">
     <div class="footer-identity"><img src="./legacy/assets/zxyh-logo-cutout-v1.png" alt="智行远航科技标志"><span><b>智行远航科技</b><p>专注射频模块、控制器和测试自动化产品。</p></span></div>
-    <div><a href="#products">产品</a><a href="#downloads">资料</a><a href="#orders">订单查询</a><a href="#support">技术支持</a></div>
+    <div><a href="#products">全部产品</a><a href="#downloads">资料下载</a><a href="#orders">订单查询</a><a href="#support">联系我们</a></div>
     <small>页面资料仅供产品选型与使用参考，具体指标以对应产品文档为准。</small>
   </footer>
 
@@ -140,6 +140,6 @@
 <link rel="stylesheet" href="./experience-embed.css?v=1.36.0">
 <link rel="stylesheet" href="./zyc100-product.css?v=1.36.0">
 <script src="./zyc100-product.js?v=1.36.1" defer></script>
-<script src="./app.js?v=1.38.0" defer></script>
+<script src="./app.js?v=1.39.0" defer></script>
 </body>
 </html>

@@ -8,7 +8,7 @@ const state = {
   adminTab: 'products',
   route: '', review: false, reviewMode: 'area', annotations: [], selection: null,
   zyaSerialCleanup: null,
-  theme: document.documentElement.dataset.theme || 'lab-light'
+  theme: document.documentElement.dataset.theme || 'cosy'
 };
 
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -59,7 +59,7 @@ const productDisplayImage = product => PRODUCT_DISPLAY_IMAGES[product?.slug]
   : resolveContentUrl(product?.image_url || '');
 if (launchParams.get('embed') === 'zya1000') document.body.classList.add('embed-mode');
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-addEventListener('load',()=>navigator.serviceWorker.register(sitePath('service-worker.js?v=1.38.0'),{updateViaCache:'none'}).catch(()=>{}));
+addEventListener('load',()=>navigator.serviceWorker.register(sitePath('service-worker.js?v=1.39.0'),{updateViaCache:'none'}).catch(()=>{}));
 }
 function updateOnlineState(){document.body.classList.toggle('is-offline',!navigator.onLine)}
 addEventListener('online',updateOnlineState);addEventListener('offline',updateOnlineState);updateOnlineState();
@@ -77,7 +77,7 @@ function updateThemeControls() {
   });
 }
 function applyTheme(theme,{announce=true}={}) {
-  state.theme=THEMES.has(theme)?theme:'lab-light';
+  state.theme=THEMES.has(theme)?theme:'cosy';
   document.documentElement.dataset.theme=state.theme;
   if(announce){try{localStorage.setItem('zya-theme',state.theme)}catch(_){}}
   const colors={'rf-dark':'#07120f',cosy:'#f5f4f8','lab-light':'#ffffff',contrast:'#000000'};
@@ -480,7 +480,7 @@ function ecosystemLinks(product){
   if(!isController&&!isAttenuator)return '';
   return `<section class="product-ecosystem" data-review-id="product.${escapeHtml(product.slug)}.ecosystem"><div class="section-head"><div><span class="eyebrow">PRODUCT ECOSYSTEM</span><h2>控制器、模块与上位机协同使用</h2></div><p>相关入口按实际组合关系连接</p></div><div class="ecosystem-grid">
     <a href="#product/${isController?'zya-dat-63':'zyc100-controller'}"><span>${isController?'RF MODULE':'CONTROLLER'}</span><b>${isController?'ZYE660 数字衰减模块':'ZYC100 射频测试控制器'}</b><p>${isController?'由 ZYC100 完成衰减设置、扫描和自动化控制。':'连接 ZYE660，实现本机操作与上位机统一控制。'}</p><i>查看产品 →</i></a>
-<a href="${sitePath('zya1000-console.html?v=1.30.1')}" target="_blank" rel="noopener"><span>WEB CONSOLE</span><b>ZYA1000 网页上位机</b><p>设备发现、多设备同步、补偿数据、日志和自动化测试。</p><i>打开网页版上位机 →</i></a>
+<a href="${sitePath('zya1000-console.html?v=1.39.0')}" target="_blank" rel="noopener"><span>WEB CONSOLE</span><b>ZYA1000 网页上位机</b><p>设备发现、多设备同步、补偿数据、日志和自动化测试。</p><i>打开网页版上位机 →</i></a>
     <a href="#downloads"><span>DOCUMENTS</span><b>说明书、固件与软件</b><p>资料由 Pages 静态站和 Gitee 发布页提供，按型号集中查找。</p><i>前往下载中心 →</i></a>
   </div></section>`;
 }
@@ -490,8 +490,8 @@ function controllerEntryHub(product){
   return `<section class="controller-entry-hub" data-review-id="product.zyc100.controller-center">
     <div class="controller-entry-head"><div><span class="eyebrow">CONTROLLER WORKSPACE</span><h2>ZYC100 使用与资料入口</h2><p>从购买前体验、真实设备控制到说明书、固件与离线软件，都可以从这里进入。</p></div><span class="serial-ready ${serialReady?'on':''}">${serialReady?'● 当前浏览器支持串口直连':'○ 当前浏览器不支持 Web Serial'}</span></div>
     <div class="controller-entry-grid">
-<a class="primary-entry" href="${sitePath('zya1000-console.html?v=1.30.1')}" target="_blank" rel="noopener"><span>WEB APP</span><b>打开网页版上位机</b><p>连接 USB CDC，控制衰减、多设备同步并执行自动化时间线。</p><i>进入全功能控制台 →</i></a>
-<a href="${sitePath('zya1000-console.html?v=1.30.1&embed=compact')}" target="_blank" rel="noopener"><span>QUICK CONTROL</span><b>快速衰减控制</b><p>只保留衰减值和实时通信日志，适合现场快速调整。</p><i>打开紧凑模式 →</i></a>
+<a class="primary-entry" href="${sitePath('zya1000-console.html?v=1.39.0')}" target="_blank" rel="noopener"><span>WEB APP</span><b>打开网页版上位机</b><p>连接 USB CDC，控制衰减、多设备同步并执行自动化时间线。</p><i>进入全功能控制台 →</i></a>
+<a href="${sitePath('zya1000-console.html?v=1.39.0&embed=compact')}" target="_blank" rel="noopener"><span>QUICK CONTROL</span><b>快速衰减控制</b><p>只保留衰减值和实时通信日志，适合现场快速调整。</p><i>打开紧凑模式 →</i></a>
       <a href="${sitePath('legacy/ZYC100_Manual_V5.0.html')}" target="_blank" rel="noopener"><span>CONTROLLER MANUAL</span><b>ZYC100 在线说明书</b><p>查看接口、按键、本机操作、AT 指令和模块连接方法。</p><i>查看控制器说明书 →</i></a>
       <a href="${sitePath('legacy/ZYA1000_User_Manual.html')}" target="_blank" rel="noopener"><span>SOFTWARE MANUAL</span><b>ZYA1000 使用说明</b><p>查看设备发现、补偿参数、多设备控制和自动化测试流程。</p><i>查看软件说明书 →</i></a>
       <a href="https://gitee.com/ZXYHtech/zyc100/releases" target="_blank" rel="noopener"><span>FIRMWARE</span><b>控制器固件发布</b><p>获取 ZYC100 固件、版本说明及升级文件。</p><i>前往 Gitee →</i></a>
@@ -502,13 +502,13 @@ function controllerEntryHub(product){
 }
 function controllerSimulatorEmbed(product){
   if(product.slug!=='zyc100-controller')return '';
-  return `<section id="zyc100-experience" class="zya-embedded-console zyc100-experience" data-review-id="product.zyc100-controller.simulator"><div class="section-head"><div><span class="eyebrow">TRY BEFORE YOU BUY</span><h2>先体验，后购买</h2><p>购买前先操作机身拨杆、菜单和 Type-C 插拔，确认交互方式是否符合使用习惯；这里是仿真体验，不连接真实设备或电脑串口。</p></div><a class="button secondary" href="${sitePath('experience/zyc100/?v=1.36.1')}" target="_blank" rel="noopener">打开独立体验 →</a></div><iframe data-zyc100-demo src="${sitePath('experience/zyc100/?v=1.36.1')}" title="ZYC100 购买前在线体验" allow="serial 'none'" loading="lazy"></iframe></section>`;
+  return `<section id="zyc100-experience" class="zya-embedded-console zyc100-experience" data-review-id="product.zyc100-controller.simulator"><div class="section-head"><div><span class="eyebrow">TRY BEFORE YOU BUY</span><h2>先体验，后购买</h2><p>购买前先操作机身拨杆、菜单和 Type-C 插拔，确认交互方式是否符合使用习惯；这里是仿真体验，不连接真实设备或电脑串口。</p></div><a class="button secondary" href="${sitePath('experience/zyc100/?v=1.39.0')}" target="_blank" rel="noopener">打开独立体验 →</a></div><iframe data-zyc100-demo src="${sitePath('experience/zyc100/?v=1.39.0')}" title="ZYC100 购买前在线体验" allow="serial 'none'" loading="lazy"></iframe></section>`;
 }
 function controllerConsoleEmbed(product){
   if(product.slug!=='zyc100-controller')return '';
   return `<section class="controller-console-inline" data-review-id="product.zyc100.web-console">
-<div class="section-head"><div><span class="eyebrow">WEB SERIAL CONTROL</span><h2>网页衰减控制</h2><p>连接控制器后，仅显示衰减控制和实时通信日志。</p></div><a class="button primary" href="${sitePath('zya1000-console.html?v=1.30.1')}" target="_blank" rel="noopener">进入全屏上位机 →</a></div>
-<iframe data-zya-compact src="${sitePath('zya1000-console.html?v=1.30.1&embed=compact')}" title="ZYA1000 快速衰减控制" allow="serial" loading="lazy"></iframe>
+<div class="section-head"><div><span class="eyebrow">WEB SERIAL CONTROL</span><h2>网页衰减控制</h2><p>连接控制器后，仅显示衰减控制和实时通信日志。</p></div><a class="button primary" href="${sitePath('zya1000-console.html?v=1.39.0')}" target="_blank" rel="noopener">进入全屏上位机 →</a></div>
+<iframe data-zya-compact src="${sitePath('zya1000-console.html?v=1.39.0&embed=compact')}" title="ZYA1000 快速衰减控制" allow="serial" loading="lazy"></iframe>
   </section>`;
 }
 function productBrandFooter(product){
@@ -545,7 +545,7 @@ async function renderProduct(slug) {
     ${ecosystemLinks(product)}
     ${relatedProducts.length?`<section class="product-discovery" data-review-id="product.${product.slug}.related"><div class="section-head"><div><span class="eyebrow">BUILD YOUR RF CHAIN</span><h2>继续搭建完整射频链路</h2></div><a href="#products">查看全部产品 →</a></div><div class="product-grid">${relatedProducts.map(productCard).join('')}</div></section>`:''}
     ${previousRecent.length?`<section class="product-history" data-review-id="product.${product.slug}.history"><div class="section-head"><div><span class="eyebrow">BACK TO RECENT</span><h2>刚才看过的产品</h2></div></div><div class="recent-product-list">${previousRecent.map(compactProductLink).join('')}</div></section>`:''}
-    ${productBrandFooter(product)}
+    ${product.slug === 'zyc100-controller' ? '' : productBrandFooter(product)}
   </div>`;
   bindProductViewers();
   if (product.attenuator) bindAttenuator(product.attenuator);
@@ -969,7 +969,7 @@ async function route() {
     const matched=state.products.find(p=>p.model.toUpperCase()===requested||p.material_code.toUpperCase()===requested);
     location.hash=matched?`#product/${matched.slug}`:'#products'; return;
   }
-  const value=(location.hash||'#home').slice(1);state.zyaSerialCleanup?.();state.route='#'+value;const adminView=value==='admin'||value==='analytics';document.body.classList.toggle('admin-view',adminView);$('.brand small').textContent=adminView?'运营管理工作区':'智行远航科技';app.innerHTML='<div class="loading-page"><span class="loader"></span></div>'; window.scrollTo(0,0);
+  const value=(location.hash||'#home').slice(1);state.zyaSerialCleanup?.();state.route='#'+value;const adminView=value==='admin'||value==='analytics';document.body.classList.toggle('admin-view',adminView);$('.brand small').textContent=adminView?'运营管理工作区':'产品数字服务平台';app.innerHTML='<div class="loading-page"><span class="loader"></span></div>'; window.scrollTo(0,0);
   const section = ({product:'products',tutorial:'tutorials',order:'orders','support-ticket':'support'})[value.split('/')[0]] || value.split('/')[0];
   $$('.desktop-nav a, .mobile-nav a').forEach(link => {
     if (link.hash === '#' + section) link.setAttribute('aria-current','page');
