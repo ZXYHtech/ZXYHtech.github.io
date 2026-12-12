@@ -1,14 +1,14 @@
 {
-  "name": "ZYA 射频产品数字服务平台",
-  "short_name": "ZYA RF",
+  "name": "ZXYH 射频产品数字服务平台",
+  "short_name": "ZXYH RF",
   "description": "射频产品选型、购买、互动说明、教程、资料与技术支持。",
   "start_url": "./#home",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f5f4f8",
-  "theme_color": "#f5f4f8",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
   "lang": "zh-CN",
   "icons": [
-    {"src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}
+    {"src": "./icon.svg?v=1.38.0", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}
   ]
 }

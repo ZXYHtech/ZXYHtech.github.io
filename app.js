@@ -8,7 +8,7 @@ const state = {
   adminTab: 'products',
   route: '', review: false, reviewMode: 'area', annotations: [], selection: null,
   zyaSerialCleanup: null,
-  theme: document.documentElement.dataset.theme || 'cosy'
+  theme: document.documentElement.dataset.theme || 'lab-light'
 };
 
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -59,7 +59,7 @@ const productDisplayImage = product => PRODUCT_DISPLAY_IMAGES[product?.slug]
   : resolveContentUrl(product?.image_url || '');
 if (launchParams.get('embed') === 'zya1000') document.body.classList.add('embed-mode');
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-addEventListener('load',()=>navigator.serviceWorker.register(sitePath('service-worker.js?v=1.37.1'),{updateViaCache:'none'}).catch(()=>{}));
+addEventListener('load',()=>navigator.serviceWorker.register(sitePath('service-worker.js?v=1.38.0'),{updateViaCache:'none'}).catch(()=>{}));
 }
 function updateOnlineState(){document.body.classList.toggle('is-offline',!navigator.onLine)}
 addEventListener('online',updateOnlineState);addEventListener('offline',updateOnlineState);updateOnlineState();
@@ -77,13 +77,13 @@ function updateThemeControls() {
   });
 }
 function applyTheme(theme,{announce=true}={}) {
-  state.theme=THEMES.has(theme)?theme:'cosy';
+  state.theme=THEMES.has(theme)?theme:'lab-light';
   document.documentElement.dataset.theme=state.theme;
   if(announce){try{localStorage.setItem('zya-theme',state.theme)}catch(_){}}
-  const colors={'rf-dark':'#07120f',cosy:'#f5f4f8','lab-light':'#eef4f8',contrast:'#000000'};
+  const colors={'rf-dark':'#07120f',cosy:'#f5f4f8','lab-light':'#ffffff',contrast:'#000000'};
   $('meta[name="theme-color"]')?.setAttribute('content',colors[state.theme]);
   updateThemeControls();
-  if(announce)toast(`已切换为 ${{'rf-dark':'射频深色',cosy:'Cosy 商店','lab-light':'工程浅色',contrast:'高对比'}[state.theme]} 风格`);
+  if(announce)toast(`已切换为 ${{'rf-dark':'射频深色',cosy:'Cosy 商店','lab-light':'实验室白',contrast:'高对比'}[state.theme]} 风格`);
 }
 applyTheme(state.theme,{announce:false});
 
@@ -145,7 +145,9 @@ async function api(path, options = {}) {
   if(staticFallback&&!runtime.apiBaseUrl)return staticFallback;
   if(runtime.mode==='hybrid'&&!runtime.apiBaseUrl&&path.startsWith('/api/'))throw new Error('下单服务尚未配置，请联系网站管理员');
   try{
-    const response = await fetch(apiPath(path), {...options,headers:{'Content-Type':'application/json',...(state.adminToken?{'Authorization':`Bearer ${state.adminToken}`}:{}) ,...(options.headers||{})}});
+    const catalogTimeout = (staticFallback || (method === 'GET' && path.endsWith('/availability'))) && typeof AbortSignal.timeout === 'function'
+      ? AbortSignal.timeout(3500) : undefined;
+    const response = await fetch(apiPath(path), {signal:catalogTimeout,...options,headers:{'Content-Type':'application/json',...(state.adminToken?{'Authorization':`Bearer ${state.adminToken}`}:{}) ,...(options.headers||{})}});
     const text = await response.text();
     let data={};try{data=text?JSON.parse(text):{}}catch(error){if(staticFallback)return staticFallback;throw new Error('数据服务返回了无法识别的内容')}
     if (!response.ok){if(staticFallback&&[404,408,429,500,502,503,504].includes(response.status))return staticFallback;throw new Error(data.error || '请求失败')}
@@ -184,6 +186,11 @@ function toggleCompare(productId) {
     state.compare.push(productId); toast('已加入产品对比');
   }
   saveCompare();
+  const active = state.compare.includes(productId);
+  $$(`.product-card [data-compare="${productId}"]`).forEach(button => {
+    button.textContent = active ? '移出对比' : '对比';
+    button.setAttribute('aria-pressed', String(active));
+  });
   if (state.route === '#compare') renderCompare();
 }
 function addToCart(productId) {
@@ -201,7 +208,7 @@ function renderCart() {
   body.innerHTML = state.cart.map(item => {const stock=state.availability[item.product_id],quantity=Number(stock?.quantity||0),enough=stock&&quantity>=item.quantity,status=!stock?'库存待核对':enough?`现货可满足 · ${quantity} 件`:quantity>0?`现货 ${quantity} 件 · 其余需确认`:'需确认库存与交期';return `<div class="cart-item ${stock&&!enough?'stock-warning':''}">
     <div><b>${escapeHtml(item.model)}</b><p>${escapeHtml(item.name)}</p><strong>${money(item.price)}</strong><small class="cart-stock">${escapeHtml(status)}</small></div>
     <div class="quantity"><button data-cart-minus="${item.product_id}">−</button><span>${item.quantity}</span><button data-cart-plus="${item.product_id}">＋</button></div>
-  </div>`}).join('') + `<div class="cart-total"><span>参考合计</span><b>${money(total)}</b></div><button class="button primary" id="checkout-button" style="width:100%">核对并提交需求</button><p class="cart-inventory-note">库存来自当前库存适配器；数量不足仍可提交需求，由销售确认补货和交期。</p>`;
+  </div>`}).join('') + `<div class="cart-total"><span>参考合计</span><b>${money(total)}</b></div><button class="button primary" id="checkout-button" style="width:100%">核对并提交需求</button><p class="cart-inventory-note">库存不足或暂时无法查询时，仍可提交需求。销售人员会与你确认补货时间和交期。</p>`;
 }
 function renderCheckoutSummary(){
   const summary=$('#checkout-summary');if(!summary)return;
@@ -251,15 +258,31 @@ function bindProductViewers(){
   $$('[data-pseudo3d-viewer]').forEach(stage=>{const scene=$('[data-pseudo3d-scene]',stage);let x=0,y=0,motionBound=false,baseBeta=null;const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));const apply=(nextX,nextY)=>{x=clamp(nextX,-1,1);y=clamp(nextY,-1,1);const rotateY=x*6.5,rotateX=-y*5;stage.style.setProperty('--pseudo-x',x.toFixed(3));stage.style.setProperty('--pseudo-y',y.toFixed(3));stage.style.setProperty('--pseudo-rx',`${rotateX.toFixed(2)}deg`);stage.style.setProperty('--pseudo-ry',`${rotateY.toFixed(2)}deg`);stage.dataset.tilt=`${x.toFixed(2)},${y.toFixed(2)}`};const reset=()=>apply(0,0);stage.onpointermove=e=>{if(e.pointerType==='touch')return;const rect=stage.getBoundingClientRect();apply(((e.clientX-rect.left)/rect.width-.5)*2,((e.clientY-rect.top)/rect.height-.5)*2)};stage.onpointerleave=reset;stage.onkeydown=e=>{if(e.key==='ArrowLeft')apply(x-.18,y);else if(e.key==='ArrowRight')apply(x+.18,y);else if(e.key==='ArrowUp')apply(x,y-.18);else if(e.key==='ArrowDown')apply(x,y+.18);else if(e.key==='0')reset();else return;e.preventDefault()};const onOrientation=e=>{if(e.gamma==null||e.beta==null)return;if(baseBeta==null)baseBeta=e.beta;apply(clamp(e.gamma/18,-1,1),clamp((e.beta-baseBeta)/14,-1,1))};const enableMotion=async()=>{if(motionBound||typeof DeviceOrientationEvent==='undefined')return;try{if(typeof DeviceOrientationEvent.requestPermission==='function'&&await DeviceOrientationEvent.requestPermission()!=='granted')return;addEventListener('deviceorientation',onOrientation,true);motionBound=true}catch(_){}};stage.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')enableMotion()});if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission!=='function')enableMotion();scene.ondragstart=()=>false;reset()});
   $$('[data-product-viewer]:not(.pseudo3d-viewer)').forEach(stage=>{const object=$('[data-product-object]',stage);let rotation=0,zoom=1,drag=null;const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));const apply=()=>{rotation=Math.round(rotation);zoom=clamp(zoom,.7,1.6);object.style.transform=`rotate(${rotation}deg) scale(${zoom})`;stage.dataset.rotation=String(rotation);stage.dataset.zoom=String(zoom);$('[data-viewer-angle]',stage).textContent=`${rotation}°`;$('[data-viewer-zoom]',stage).textContent=`${Math.round(zoom*100)}%`};const reset=()=>{rotation=0;zoom=1;apply()};$('.viewer-controls',stage).onclick=e=>{const action=e.target.closest('[data-viewer-action]')?.dataset.viewerAction;if(!action)return;if(action==='rotate-left')rotation-=15;if(action==='rotate-right')rotation+=15;if(action==='zoom-out')zoom-=.15;if(action==='zoom-in')zoom+=.15;if(action==='reset')return reset();apply()};object.onpointerdown=e=>{if(e.button!==0)return;drag={x:e.clientX,rotation};object.setPointerCapture?.(e.pointerId);object.classList.add('dragging')};object.onpointermove=e=>{if(!drag)return;rotation=drag.rotation+(e.clientX-drag.x)*.45;apply()};const stop=e=>{if(!drag)return;object.releasePointerCapture?.(e.pointerId);drag=null;object.classList.remove('dragging')};object.onpointerup=stop;object.onpointercancel=stop;object.ondblclick=reset;stage.onkeydown=e=>{if(e.key==='ArrowLeft'){rotation-=15;apply()}else if(e.key==='ArrowRight'){rotation+=15;apply()}else if(e.key==='+'||e.key==='='){zoom+=.15;apply()}else if(e.key==='-'){zoom-=.15;apply()}else if(e.key==='0'){reset()}else return;e.preventDefault()};apply()})
 }
+function stockText(id) {
+  const stock = state.availability[id];
+  if (!stock) return '核对库存与交期';
+  return stock.available ? `现货 ${Number(stock.quantity).toLocaleString('zh-CN')} 件` : '暂无现货 · 可询交期';
+}
+
+async function refreshStockLabels(grid) {
+  await loadAvailability();
+  if (!grid.isConnected) return;
+  $$('[data-stock-id]', grid).forEach(link => {
+    const id = link.dataset.stockId;
+    link.textContent = stockText(id) + ' →';
+    link.classList.toggle('is-empty', !!state.availability[id] && !state.availability[id].available);
+  });
+}
+
 function productCard(p) {
   const favorite=state.favorites.includes(p.id);
-  const availability=state.availability[p.id],stockLabel=!availability?'核对库存与交期':availability.available?`现货 ${Number(availability.quantity).toLocaleString('zh-CN')} 件`:'暂无现货 · 可询交期';
+  const availability=state.availability[p.id],stockLabel=stockText(p.id);
   const imageUrl=p.model==='ZYE660'?sitePath('assets/products/zye660-cutout-v1.png?v=1.7.5'):p.model==='ZYC100'?sitePath('assets/products/zyc100-cutout-v3.png?v=1.16.2'):resolveContentUrl(p.image_url);
   return `<article class="product-card" data-review-id="product.card.${p.slug}">
     <button class="favorite-button ${favorite?'active':''}" data-favorite="${p.id}" aria-pressed="${favorite}" aria-label="${favorite?'取消收藏':'加入收藏'}">♥</button>
     <a href="#product/${p.slug}"><div class="product-visual" data-review-id="product.image.${p.slug}" data-review-image="product-card:${p.slug}"><span class="product-badge">${escapeHtml(p.category_code.toUpperCase())}</span>${imageUrl?`<img class="product-card-image" src="${escapeHtml(imageUrl)}" alt="${escapeHtml(p.name)}">`:'<div class="mini-device"></div>'}</div></a>
     <div class="product-body"><span class="eyebrow">${escapeHtml(p.model)}</span><a href="#product/${p.slug}"><h3>${escapeHtml(p.name)}</h3></a><p>${escapeHtml(p.subtitle)}</p>
-      <div class="product-meta"><div><span class="price">${priceLabel(p.price)}</span><br><a class="stock ${availability&&!availability.available?'is-empty':''}" href="#product/${p.slug}">${escapeHtml(stockLabel)} →</a></div><div class="card-actions"><button class="button ghost compact" data-compare="${p.id}">${state.compare.includes(p.id)?'移出对比':'对比'}</button><button class="button secondary compact" data-add-cart="${p.id}">加入清单</button></div></div>
+      <div class="product-meta"><div><span class="price">${priceLabel(p.price)}</span><br><a data-stock-id="${p.id}" class="stock ${availability&&!availability.available?'is-empty':''}" href="#product/${p.slug}">${escapeHtml(stockLabel)} →</a></div><div class="card-actions"><button class="button ghost compact" aria-pressed="${state.compare.includes(p.id)}" data-compare="${p.id}">${state.compare.includes(p.id)?'移出对比':'对比'}</button><button class="button secondary compact" data-add-cart="${p.id}">加入清单</button></div></div>
     </div></article>`;
 }
 async function ensureCatalog() {
@@ -291,48 +314,72 @@ function compactProductLink(product){
   return `<a class="recent-product-link" href="#product/${escapeHtml(product.slug)}">${imageUrl?`<img src="${escapeHtml(imageUrl)}" alt="">`:'<span class="mini-device"></span>'}<span><small>${escapeHtml(product.model)}</small><b>${escapeHtml(product.name)}</b></span><i>→</i></a>`;
 }
 
+const shopIcons = {
+  plus: 'M12 4v16M4 12h16',
+  arrow: 'M4 12h16m-6-6 6 6-6 6',
+  diagonal: 'M5 19 19 5M6 5h13v13',
+  sliders: 'M3 7h4m4 0h10M3 17h10m4 0h4M7 4v6h4V4zM13 14v6h4v-6z',
+  signal: 'M1 12h4l3-8 5 16 4-12 2 4h4',
+  compare: 'M3 5h6v14H3zM15 5h6v14h-6zM12 3v18',
+  book: 'M12 6C9 4 6 4 2 5v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1v14',
+  download: 'M12 3v12m-5-5 5 5 5-5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4',
+  headset: 'M3 14v-3a9 9 0 0 1 18 0v5a5 5 0 0 1-5 5h-4M3 11h4v7H5a2 2 0 0 1-2-2zm18 0h-4v6h4'
+};
+function shopIcon(name) {
+  return `<svg class="shop-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${shopIcons[name]}"/></svg>`;
+}
+
+function signalField() {
+  // A fan of continuous traces connects the two edges of the product stage.
+  const traces = Array.from({length: 31}, (_, i) => {
+    const t = i / 30;
+    return `<path d="M0 ${330 + i*2} C210 ${310-i*6} 240 ${525-i*6} 425 292 S660 ${30+i*13} 823 ${155+i*2} S1030 ${390-i*11} 1280 ${90+i*3}" opacity="${0.16+0.38*t}"/>`;
+  });
+  return `<svg aria-hidden="true" class="signal-field" viewBox="0 0 1280 510" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-width=".85">${traces.join('')}</svg>`;
+}
+
 async function renderHome() {
   await ensureCatalog();
-  await loadAvailability();
+  if (state.route !== '#home') return;
   const attenuator = state.products.find(product => product.slug === 'zya-dat-63');
   const variant = ZYE660_VARIANT_SPECS;
   const controller = state.products.find(product => product.slug === 'zyc100-controller');
   const featured = [...new Set([attenuator, controller, ...state.products.filter(product => product.featured), ...state.products])].filter(Boolean).slice(0, 3);
   const image = attenuator ? productDisplayImage(attenuator) : '';
+  const specs = attenuator?.specs || {};
+  const shortcuts = [
+    ['compare', 'compare', '产品对比', '并排核对关键参数'],
+    ['tutorials', 'book', '操作指导', '查看接线与配置步骤'],
+    ['downloads', 'download', '资料下载', '按型号找说明书和软件'],
+    ['support', 'headset', '技术支持', '咨询选型、接线和定制']
+  ];
   app.innerHTML = `<div class="page shop-home" data-module="home">
     <section class="shop-hero" data-review-id="home.hero">
       <div class="shop-hero-copy">
-        <span class="shop-kicker">ZXYH 射频商店</span>
+        <span class="shop-kicker">${shopIcon('signal')} ZXYH 射频商店</span>
         <h1>从一块模块<br>搭起<span>射频链路</span></h1>
-        <p>选购衰减器、控制器与射频模块。从台架调试到自动化测试，按实际任务搭配。</p>
-        <div class="shop-actions"><a class="button primary" href="#products">浏览产品</a><a class="button secondary" href="#selector">智能选型</a></div>
+        <p>选购数控衰减器、控制器与射频模块，<br>从台架调试到自动化测试，按需搭配。</p>
+        <div class="shop-actions"><a class="button primary" href="#products">浏览产品 ${shopIcon('arrow')}</a><a class="button secondary" href="#selector">${shopIcon('sliders')} 智能选型</a></div>
       </div>
-      ${image ? `<a class="shop-showcase" href="#product/${attenuator.slug}" data-review-id="home.hero.product">
-        <div class="shop-showcase-head"><span class="shop-showcase-label"><strong>ZYE660-M</strong><span>内置电池便携套餐</span></span><span class="shop-showcase-cta">查看详情</span></div>
-        <div class="shop-showcase-visual"><img src="${escapeHtml(image)}" alt="ZYE660-M 白壳内置电池数字衰减器套餐" width="1023" height="726" fetchpriority="high"></div>
-        <dl class="shop-specs">
-          <div><dt>工作频段</dt><dd>${escapeHtml(attenuator.specs?.['工作频段'] || '9 kHz–6 GHz')}</dd></div>
-          <div><dt>衰减范围</dt><dd>${escapeHtml(attenuator.specs?.['衰减范围'] || '0–31.75 dB')}</dd></div>
-          <div><dt>最小步进</dt><dd>${escapeHtml(attenuator.specs?.['最小步进'] || '0.25 dB')}</dd></div>
-        </dl>
-        <dl class="shop-specs shop-package-specs">
-          <div><dt>外壳尺寸 · 不含 SMA</dt><dd>${variant.portableCase}</dd></div>
-          <div><dt>典型工作功耗</dt><dd>${variant.power}</dd></div>
-        </dl>
-      </a>` : ''}
+      <div class="rf-stage">
+        ${signalField()}
+        ${image ? `<a class="shop-showcase" href="#product/${attenuator.slug}" data-review-id="home.hero.product">
+          <img class="rf-board" src="${escapeHtml(image)}" alt="ZYE660-M 白壳内置电池数字衰减器套餐" width="1023" height="726" fetchpriority="high">
+          <span class="rf-note band">工作频段<b>${escapeHtml(specs['工作频段'] || '9 kHz–6 GHz')}</b></span>
+          <span class="rf-note precision">最小步进<b>${escapeHtml(specs['最小步进'] || '0.25 dB')}</b></span>
+          <span class="rf-caption"><strong>ZYE660-M</strong> 便携式数控衰减器 ${shopIcon('diagonal')}</span>
+        </a>` : ''}
+      </div>
     </section>
     <nav class="shop-shortcuts" aria-label="商店常用入口" data-review-id="home.tasks">
-      <a href="#compare"><strong>产品对比</strong><span>并排核对关键参数</span></a>
-      <a href="#tutorials"><strong>操作指导</strong><span>查看接线与配置步骤</span></a>
-      <a href="#downloads"><strong>资料下载</strong><span>按型号找说明书和软件</span></a>
-      <a href="#support"><strong>技术支持</strong><span>咨询选型、接线和定制</span></a>
+      ${shortcuts.map(([route, icon, title, copy]) => `<a href="#${route}"><span class="shortcut-art">${shopIcon(icon)}</span><span><strong>${title}</strong><small>${copy}</small></span>${shopIcon('arrow')}</a>`).join('')}
     </nav>
     <section class="shop-section" data-review-id="home.featured" aria-labelledby="shop-featured-title">
-      <div class="section-head"><h2 id="shop-featured-title">推荐产品</h2><a href="#products">查看全部产品</a></div>
+      <div class="section-head"><h2 id="shop-featured-title">推荐产品</h2><a href="#products">查看全部产品 ${shopIcon("arrow")}</a></div>
       <div class="product-grid">${featured.map(productCard).join('')}</div>
     </section>
     ${attenuator ? `<section class="shop-section shop-config" aria-labelledby="shop-config-title" data-review-id="home.configuration">
-      <div class="shop-config-copy"><h2 id="shop-config-title">按使用场景选配置</h2><p>围绕 ZYE660 数字衰减模块，选择适合当前测试方式的组合。</p>
+      <div class="shop-config-copy"><h2 id="shop-config-title">按使用场景选配置</h2><p>ZYE660 数字衰减模块支持 ${escapeHtml(specs['衰减范围'] || '0–31.75 dB')} 衰减调节。选择测试场景，查看模块、供电和控制方案。</p>
         <fieldset class="shop-scenarios">
           <legend class="shop-visually-hidden">选择测试场景</legend>
           <label><input type="radio" name="shop-scenario" value="module" checked><span>实验台 / 嵌入集成</span></label>
@@ -342,11 +389,12 @@ async function renderHome() {
       </div>
       <div class="shop-config-result" aria-live="polite">
         <article data-shop-scenario="module"><h3>ZYE660 单模块</h3><p>PCB 为 ${variant.board}，板厚 ${variant.thickness}，尺寸不含连接器。可按供电方式选直供款 P 或外接锂电充电款 C。</p><a href="#product/zya-dat-63">查看模块与供电规格</a></article>
-        <article data-shop-scenario="portable" hidden><h3>ZYE660-M 内置电池套餐</h3><p>白壳内置锂电池，通过 Type-C 充电，可独立拨码调节。典型工作电流 ${variant.current}（${variant.testVoltage}），功耗随并行拨码组合变化。</p><a href="#product/zya-dat-63">查看离线版</a></article>
+        <article data-shop-scenario="portable" hidden><h3>ZYE660-M 内置电池套餐</h3><p>白壳内置锂电池，外壳尺寸 ${variant.portableCase}（不含 SMA 接头），通过 Type-C 充电，可独立拨码调节。典型工作电流 ${variant.current}（${variant.testVoltage}），典型功耗 ${variant.power}，随并行拨码组合变化。</p><a href="#product/zya-dat-63">查看离线版</a></article>
         <article data-shop-scenario="automated" hidden><h3>ZYE660 + ZYC100 + ZYA1000</h3><p>由 ZYC100 控制衰减模块，电脑运行 ZYA1000 完成同步控制、日志记录和自动化测试。</p><a href="#product/zyc100-controller">查看控制器和上位机</a></article>
       </div>
     </section>` : ''}
   </div>`;
+  refreshStockLabels($('.product-grid', app));
   const scenarios = $('.shop-scenarios', app);
   scenarios?.addEventListener('change', event => {
     if (event.target.name !== 'shop-scenario') return;
@@ -358,8 +406,8 @@ async function renderHome() {
 
 async function renderProducts(initialCategory = '') {
   await ensureCatalog();
-  await loadAvailability();
-  const categoryHero={controller:['CONTROL PLATFORM','控制射频模块，<br><em>也管理测试流程</em>','从本机操作到 ZYA1000 自动化，一个控制器连接多种射频功能模块。'],attenuator:['ATTENUATORS','精确设定信号，<br><em>快速得到目标衰减</em>','从固定衰减到 PE43711 数字程控，按工作频率、步进和供电版本选择。'],amplifier:['AMPLIFIERS','放大微弱信号，<br><em>保护整条测试链路</em>','覆盖 ZYP100 / ZYP101 系列，结合频段、增益、噪声与供电条件选择。'],divider:['POWER DIVIDERS','把一路信号，<br><em>稳定分配到多路</em>','按频率、路数、插损和隔离度选择功分与合路方案。'],filter:['FILTERS','从 LC 到 LTCC / SAW，<br><em>快速搭建滤波链路</em>','覆盖 ZYF100 低通成品与 LC、LTCC、SAW 滤波器测试板。'],switch:['RF SWITCHES','切换射频通道，<br><em>保持链路清晰可控</em>','按工作频率、隔离度、通道结构和控制电平选择。'],accessory:['RF ACCESSORIES','补齐接口与连接，<br><em>让测试链路可靠落地</em>','按连接器类型、方向、阻抗和机械规格选择射频配件。']}[initialCategory]||['PRODUCT CENTER','找到适合你链路的<br><em>射频产品</em>','控制器、衰减器、放大器、功分器、滤波器、射频开关和配件集中查找。'];
+  if (!state.route.startsWith('#products')) return;
+  const categoryHero={controller:['CONTROL PLATFORM','控制射频模块，<br><em>也管理测试流程</em>','从本机操作到 ZYA1000 自动化，一个控制器连接多种射频功能模块。'],attenuator:['ATTENUATORS','精确设定信号，<br><em>快速得到目标衰减</em>','从固定衰减到 PE43711 数字程控，按工作频率、步进和供电版本选择。'],amplifier:['AMPLIFIERS','放大微弱信号，<br><em>保护整条测试链路</em>','覆盖 ZYP100 / ZYP101 系列，结合频段、增益、噪声与供电条件选择。'],divider:['POWER DIVIDERS','把一路信号，<br><em>稳定分配到多路</em>','按频率、路数、插损和隔离度选择功分与合路方案。'],filter:['FILTERS','从 LC 到 LTCC / SAW，<br><em>快速搭建滤波链路</em>','覆盖 ZYF100 低通成品与 LC、LTCC、SAW 滤波器测试板。'],switch:['RF SWITCHES','切换射频通道，<br><em>保持链路清晰可控</em>','按工作频率、隔离度、通道结构和控制电平选择。'],accessory:['RF ACCESSORIES','补齐接口与连接，<br><em>让测试链路可靠落地</em>','按连接器类型、方向、阻抗和机械规格选择射频配件。']}[initialCategory]||['PRODUCT CENTER','射频产品中心','控制器、衰减器、放大器、功分器、滤波器、射频开关和配件集中查找。'];
   const recentProducts=initialCategory?[]:recentProductIds().map(id=>state.products.find(product=>product.id===id)).filter(Boolean);
   const controllerCategory=initialCategory==='controller';
   const hasPublishedPrices=state.products.some(product=>Number(product.price)>0);
@@ -369,6 +417,7 @@ async function renderProducts(initialCategory = '') {
     <div class="product-filter-panel ${controllerCategory?'controller-filter-panel':''}"><label class="search-box"><span>关键词</span><input id="product-search" placeholder="搜索型号、名称或用途"></label>${controllerCategory?'':`<label><span>工作频率</span><span class="product-filter-input"><input id="product-frequency" type="number" min="0.001" max="100" step="0.05" placeholder="不限"><i>GHz</i></span></label>${hasPublishedPrices?`<label><span>价格上限</span><select id="product-price"><option value="">不限</option><option value="400">¥400</option><option value="600">¥600</option><option value="800">¥800</option><option value="1000">¥1000</option></select></label>`:''}`}<label><span>排序方式</span><select id="product-sort"><option value="featured">推荐优先</option>${hasPublishedPrices?'<option value="price-asc">价格从低到高</option><option value="price-desc">价格从高到低</option>':''}<option value="model">型号名称</option></select></label><button type="button" class="button ghost compact" id="clear-product-filters">清除条件</button></div>
     <div class="product-result-head"><b id="product-result-count"></b><span id="product-filter-summary">显示全部已发布商品</span></div>
     <div class="product-grid" id="product-grid" data-review-id="products.grid">${state.products.map(productCard).join('')}</div></div>`;
+  refreshStockLabels($('#product-grid'));
   const update = () => {
     const category = $('.category-chip.active')?.dataset.category || '';
     const q = ($('#product-search').value || '').trim().toLowerCase(),frequencyText=$('#product-frequency')?.value||'',frequency=Number(frequencyText),priceText=$('#product-price')?.value||'',priceLimit=Number(priceText),sort=$('#product-sort').value;
@@ -385,15 +434,29 @@ async function renderProducts(initialCategory = '') {
   if($('#clear-recent-products'))$('#clear-recent-products').onclick=()=>{localStorage.removeItem('zya-recent-products');$('.recent-products').remove();toast('最近浏览已清除')};
 }
 
+function compareChoices(selected) {
+  const choices = state.products.filter(p => !selected.includes(p));
+  return `<p class="lead">请选择两到三款产品，在同一张表中对比规格和价格。</p>
+    <div class="compare-choices">${choices.map(p => {
+      const image = productDisplayImage(p);
+      return `<button type="button" data-compare="${p.id}" aria-label="加入对比 ${escapeHtml(p.model)}">
+        ${image ? `<img src="${escapeHtml(image)}" alt="">` : ''}
+        <span><b>${escapeHtml(p.model)}</b>${escapeHtml(p.name)}</span>
+        ${shopIcon('plus')}
+      </button>`;
+    }).join('')}</div>`;
+}
+
 async function renderCompare() {
   await ensureCatalog();
   const selected = state.compare.map(id => state.products.find(p => p.id === id)).filter(Boolean);
+  if (state.route !== '#compare') return;
   const specsByProduct = selected.map(productSpecs);
   const allSpecs = [...new Set(specsByProduct.flatMap(Object.keys))];
-  app.innerHTML = `<div class="page" data-module="compare"><span class="eyebrow">PRODUCT COMPARISON</span><h1 class="page-title">把关键差异放在<br><em>同一张表里</em></h1>
-    <div class="compare-bar" data-review-id="compare.selection"><div>${selected.length ? selected.map(p=>`<span class="compare-pill">${escapeHtml(p.model)} <button data-compare="${p.id}" aria-label="移除">×</button></span>`).join('') : '<span style="color:var(--muted)">还没有选择产品</span>'}</div><a class="button secondary" href="#products">${selected.length?'继续添加':'前往产品中心'}</a></div>
-    ${selected.length < 2 ? '<div class="empty panel">请至少添加两款产品进行对比，最多可同时选择三款。</div>' : `<div class="comparison-wrap" data-review-id="compare.table"><table class="comparison-table"><thead><tr><th>比较项目</th>${selected.map(p=>`<th><a href="#product/${p.slug}">${escapeHtml(p.model)}</a></th>`).join('')}</tr></thead><tbody>
-      <tr><td>产品名称</td>${selected.map(p=>`<td>${escapeHtml(p.name)}</td>`).join('')}</tr><tr><td>销售价格</td>${selected.map(p=>`<td><b>${priceLabel(p.price)}</b></td>`).join('')}</tr><tr><td>产品类型</td>${selected.map(p=>`<td>${escapeHtml(p.category_code)}</td>`).join('')}</tr>
+  app.innerHTML = `<div class="page" data-module="compare"><span class="eyebrow">PRODUCT COMPARISON</span><h1 class="page-title">产品参数对比</h1>
+    <div class="compare-bar" data-review-id="compare.selection"><div>${selected.length ? selected.map(p=>`<span class="compare-pill">${escapeHtml(p.model)} <button data-compare="${p.id}" aria-label="移除 ${escapeHtml(p.model)}">×</button></span>`).join('') : '<span style="color:var(--muted)">还没有选择产品</span>'}</div><a class="button secondary" href="#products">${selected.length?'继续添加':'前往产品中心'}</a></div>
+    ${selected.length < 2 ? compareChoices(selected) : `<div class="comparison-wrap" data-review-id="compare.table"><table class="comparison-table"><thead><tr><th>比较项目</th>${selected.map(p=>`<th><a href="#product/${p.slug}">${escapeHtml(p.model)}</a></th>`).join('')}</tr></thead><tbody>
+      <tr><td>产品名称</td>${selected.map(p=>`<td>${escapeHtml(p.name)}</td>`).join('')}</tr><tr><td>销售价格</td>${selected.map(p=>`<td><b>${priceLabel(p.price)}</b></td>`).join('')}</tr><tr><td>产品类型</td>${selected.map(p=>`<td>${escapeHtml(state.categories.find(category=>category.code===p.category_code)?.name || p.category_code)}</td>`).join('')}</tr>
       ${allSpecs.map(key=>`<tr><td>${escapeHtml(key)}</td>${specsByProduct.map(specs=>`<td>${escapeHtml(specs[key] || '—')}</td>`).join('')}</tr>`).join('')}
       <tr><td>操作</td>${selected.map(p=>`<td><a class="button secondary compact" href="#product/${p.slug}">查看详情</a> <button class="button primary compact" data-add-cart="${p.id}">加入清单</button></td>`).join('')}</tr>
     </tbody></table></div>`}</div>`;
@@ -455,6 +518,7 @@ return `<section class="product-brand-footer" data-review-id="product.${escapeHt
 async function renderProduct(slug) {
   await ensureCatalog();
   const [{product}, availabilityResult] = await Promise.all([api(`/api/products/${slug}`), api(`/api/products/${slug}/availability`).catch(()=>({availability:{quantity:'—',available:false,mode:'offline'}}))]);
+  if (state.route !== '#product/' + slug) return;
   const previousRecent=recentProductIds().filter(id=>id!==product.id).map(id=>state.products.find(item=>item.id===id)).filter(Boolean).slice(0,3);
   rememberProduct(product.id);
   const relatedProducts=relatedProductsFor(product);
@@ -465,7 +529,7 @@ async function renderProduct(slug) {
     <div class="model-panel">${productVisual(product, true)}</div>
     <section class="detail-copy" data-review-id="product.${product.slug}.summary"><span class="eyebrow">${escapeHtml(product.model)}</span><h1>${escapeHtml(product.name)}</h1><p class="subtitle">${escapeHtml(product.subtitle)}</p><p class="description">${escapeHtml(product.description)}</p>
       <div class="capabilities">${product.capabilities.map(x=>`<span>${escapeHtml(x)}</span>`).join('')}</div>
-      <div class="detail-buy"><div><small class="stock">${a.available ? '● 当前可售' : '○ 请询价'} · ${escapeHtml(a.mode)}库存 ${escapeHtml(a.quantity)}</small><div class="price">${priceLabel(product.price)}</div></div>${product.slug==='zyc100-controller'?'<button class="button secondary" type="button" data-try-zyc100>先体验</button>':''}<button class="button ghost favorite-detail ${state.favorites.includes(product.id)?'active':''}" data-favorite="${product.id}" aria-pressed="${state.favorites.includes(product.id)}"><span>♥</span><span data-favorite-label>${state.favorites.includes(product.id)?'已收藏':'收藏'}</span></button><button class="button primary" data-add-cart="${product.id}">加入购买清单</button></div>
+      <div class="detail-buy"><div><small class="stock">${a.mode === 'offline' ? '实时库存暂不可用，请咨询交期' : `${a.available ? '● 当前可售' : '○ 请询价'} · ${escapeHtml(a.mode)}库存 ${escapeHtml(a.quantity)}`}</small><div class="price">${priceLabel(product.price)}</div></div>${product.slug==='zyc100-controller'?'<button class="button secondary" type="button" data-try-zyc100>先体验</button>':''}<button class="button ghost favorite-detail ${state.favorites.includes(product.id)?'active':''}" data-favorite="${product.id}" aria-pressed="${state.favorites.includes(product.id)}"><span>♥</span><span data-favorite-label>${state.favorites.includes(product.id)?'已收藏':'收藏'}</span></button><button class="button primary" data-add-cart="${product.id}">加入购买清单</button></div>
       <div class="tab-row"><button class="active">关键参数</button><button onclick="document.querySelector('#tutorial-section').scrollIntoView()">快速指导</button>${publicResources.length?`<button onclick="document.querySelector('#document-section').scrollIntoView()">资料</button>`:''}</div>
       <table class="spec-table" data-review-id="product.${product.slug}.specs">${Object.entries(productSpecs(product)).map(([k,v])=>`<tr><td>${escapeHtml(k)}</td><td>${escapeHtml(v)}</td></tr>`).join('')}</table>
     </section></div>
@@ -524,25 +588,26 @@ function productFrequencyWindow(product){const specs=product.specs||{},text=Stri
 function scoreProduct(product,requirements){const window=productFrequencyWindow(product),frequencyKnown=Boolean(window),frequencyOk=frequencyKnown&&requirements.frequency>=window.min&&requirements.frequency<=window.max,taskCategories={'实验室测量':['attenuator','amplifier','divider'],'自动化测试':['attenuator'],'无线接收':['amplifier','filter'],'多通道分配':['divider','amplifier'],'干扰抑制':['filter','attenuator']},taskOk=(taskCategories[requirements.task]||[]).includes(product.category_code),price=Number(product.price),priceKnown=price>0,budgetOk=priceKnown&&price<=requirements.budget,reasons=[];let score=15;if(frequencyOk){score+=42;reasons.push(`覆盖 ${requirements.frequency} GHz`)}else{score-=35;reasons.push(frequencyKnown?`频率范围 ${window.label}`:'未提供可验证的频率范围')}if(taskOk){score+=25;reasons.push(`适合${requirements.task}`)}else reasons.push(`并非${requirements.task}首选`);if(budgetOk){score+=12;reasons.push(`预算内余量 ${money(requirements.budget-price)}`)}else if(!priceKnown){score-=8;reasons.push('价格需要联系询价')}else{score-=18;reasons.push(`超预算 ${money(price-requirements.budget)}`)}if(requirements.priority==='价格优先'&&priceKnown)score+=Math.max(0,14-price/100);if(requirements.priority==='易用优先')score+=Math.min(12,(product.capabilities||[]).length*2+(product.specs?.供电?0:4));if(requirements.priority==='性能优先'&&frequencyOk)score+=8;if(!frequencyOk)score=Math.min(score,39);return{product,score:Math.max(0,Math.min(99,Math.round(score))),frequencyOk,frequencyKnown,priceKnown,taskOk,budgetOk,reasons}}
 async function renderSelector() {
   await ensureCatalog();
-  app.innerHTML = `<div class="page" data-module="selector"><span class="eyebrow">SMART SELECTOR</span><h1 class="page-title">告诉我你的目标，<br><em>得到有理由的推荐</em></h1><p class="lead">频率是硬约束，应用任务和预算参与评分。推荐结果会同时解释“为什么适合”和“哪里存在风险”。</p><div class="selector-layout selector-v2">
+  app.innerHTML = `<div class="page" data-module="selector"><span class="eyebrow">SMART SELECTOR</span><h1 class="page-title">智能选型</h1><p class="lead">先按工作频率筛选，再根据测试任务和预算排序。每款产品都会列出推荐理由和需要确认的条件。</p><div class="selector-layout selector-v2">
     <section class="panel selector-form" data-review-id="selector.form"><div class="selector-form-head"><span>01</span><div><h2>填写使用条件</h2><p>无需理解全部射频参数</p></div></div><label>需要哪类功能<select id="select-category"><option value="">暂不确定，由系统推荐</option>${state.categories.map(c=>`<option value="${c.code}">${c.name}</option>`).join('')}</select></label>
       <label>目标工作频率 <span class="selector-value"><b id="frequency-value">2.45 GHz</b><small>0.1–12 GHz</small></span><input id="select-frequency" type="range" min="0.1" max="12" step="0.05" value="2.45"></label>
       <label>我的主要任务<select id="select-task"><option>实验室测量</option><option>自动化测试</option><option>无线接收</option><option>多通道分配</option><option>干扰抑制</option></select></label>
       <label>单件预算上限 <span class="selector-value"><b id="budget-value">¥900</b><small>人民币</small></span><input id="select-budget" type="range" min="300" max="1500" step="50" value="900"></label>
       <label>推荐偏好<select id="select-priority"><option>性能优先</option><option>价格优先</option><option>易用优先</option></select></label><button class="button primary" id="run-selector">重新计算推荐</button><small class="selector-disclaimer">结果用于初步选型，最终仍应核对最大输入功率、接口和环境条件。</small></section>
     <section class="selector-output"><div class="section-head"><div><span class="eyebrow">MATCH SCORE</span><h2>推荐结果</h2></div><a class="selector-compare-link" href="#compare">打开参数对比 →</a></div><div class="selector-requirements" id="selector-requirements"></div><div class="selector-results" id="selector-results"></div></section></div></div>`;
-  const update=()=>{const requirements={category:$('#select-category').value,frequency:Number($('#select-frequency').value),task:$('#select-task').value,budget:Number($('#select-budget').value),priority:$('#select-priority').value},ranked=state.products.filter(p=>!requirements.category||p.category_code===requirements.category).map(p=>scoreProduct(p,requirements)).sort((a,b)=>b.score-a.score);$('#selector-requirements').innerHTML=`<span>${requirements.frequency} GHz</span><span>${escapeHtml(requirements.task)}</span><span>预算 ${money(requirements.budget)}</span><span>${escapeHtml(requirements.priority)}</span>`;$('#selector-results').innerHTML=ranked.map((result,index)=>{const p=result.product,label=!result.frequencyOk?'频率不匹配':result.score>=75?'高度匹配':result.score>=55?'可以考虑':'谨慎选择';return `<article class="selector-result ${result.frequencyOk?'':'has-risk'}" data-review-id="selector.result.${p.slug}"><div class="selector-rank">${String(index+1).padStart(2,'0')}</div><div class="selector-product-visual">${p.image_url?`<img class="selector-product-image" src="${escapeHtml(p.image_url)}" alt="${escapeHtml(p.name)}">`:'<div class="mini-device"></div>'}</div><div class="selector-result-main"><div class="selector-result-title"><span class="eyebrow">${escapeHtml(p.model)}</span><h3>${escapeHtml(p.name)}</h3></div><div class="score-line"><i style="width:${result.score}%"></i></div><div class="reason-chips">${result.reasons.map((reason,i)=>`<span class="${(i===0&&!result.frequencyOk)||(i===2&&!result.budgetOk)?'warn':''}">${escapeHtml(reason)}</span>`).join('')}</div><p>${escapeHtml(p.subtitle)}</p></div><div class="selector-result-side"><strong>${result.score}<small>/100</small></strong><b class="match-label">${label}</b><span>${money(p.price)}</span><div><button class="button ghost compact" data-compare="${p.id}">${state.compare.includes(p.id)?'已在对比':'加入对比'}</button><a class="button secondary compact" href="#product/${p.slug}">查看产品</a></div></div></article>`}).join('')||'<div class="empty panel">当前分类暂无产品，请返回选择“暂不确定”。</div>'};
+  const update=()=>{const requirements={category:$('#select-category').value,frequency:Number($('#select-frequency').value),task:$('#select-task').value,budget:Number($('#select-budget').value),priority:$('#select-priority').value},ranked=state.products.filter(p=>!requirements.category||p.category_code===requirements.category).map(p=>scoreProduct(p,requirements)).sort((a,b)=>b.score-a.score);$('#selector-requirements').innerHTML=`<span>${requirements.frequency} GHz</span><span>${escapeHtml(requirements.task)}</span><span>预算 ${money(requirements.budget)}</span><span>${escapeHtml(requirements.priority)}</span>`;$('#selector-results').innerHTML=ranked.map((result,index)=>{const p=result.product,label=!result.frequencyOk?'频率不匹配':result.score>=75?'高度匹配':result.score>=55?'可以考虑':'谨慎选择';return `<article class="selector-result ${result.frequencyOk?'':'has-risk'}" data-review-id="selector.result.${p.slug}"><div class="selector-rank">${String(index+1).padStart(2,'0')}</div><div class="selector-product-visual">${p.image_url?`<img class="selector-product-image" src="${escapeHtml(p.image_url)}" alt="${escapeHtml(p.name)}">`:'<div class="mini-device"></div>'}</div><div class="selector-result-main"><div class="selector-result-title"><span class="eyebrow">${escapeHtml(p.model)}</span><h3>${escapeHtml(p.name)}</h3></div><div class="score-line"><i style="width:${result.score}%"></i></div><div class="reason-chips">${result.reasons.map((reason,i)=>`<span class="${(i===0&&!result.frequencyOk)||(i===2&&!result.budgetOk)?'warn':''}">${escapeHtml(reason)}</span>`).join('')}</div><p>${escapeHtml(p.subtitle)}</p></div><div class="selector-result-side"><strong>${result.score}<small>/100</small></strong><b class="match-label">${label}</b><span>${money(p.price)}</span><div><button class="button ghost compact" aria-pressed="${state.compare.includes(p.id)}" data-compare="${p.id}">${state.compare.includes(p.id)?'已在对比':'加入对比'}</button><a class="button secondary compact" href="#product/${p.slug}">查看产品</a></div></div></article>`}).join('')||'<div class="empty panel">当前分类暂无产品，请返回选择“暂不确定”。</div>'};
   const refreshSelector=()=>{update();$$('.selector-product-image').forEach(img=>{const product=state.products.find(item=>item.name===img.alt),url=productDisplayImage(product);if(url)img.src=url})};
   $('#select-frequency').oninput=e=>{$('#frequency-value').textContent=`${Number(e.target.value).toFixed(2).replace(/0+$/,'').replace(/\.$/,'')} GHz`;refreshSelector()};$('#select-budget').oninput=e=>{$('#budget-value').textContent=money(e.target.value);refreshSelector()};['#select-category','#select-task','#select-priority'].forEach(id=>$(id).onchange=refreshSelector);$('#run-selector').onclick=refreshSelector;refreshSelector();
 }
 
 async function renderTutorials() {
   const {rows} = await api('/api/tutorials');
+  if (state.route !== '#tutorials') return;
   const progress=JSON.parse(localStorage.getItem('zya-tutorial-progress')||'{}');
-  const card=t=>{const saved=progress[t.id]||{},done=saved.completed===true,current=Math.min(Number(saved.step||0)+1,t.steps.length);return `<article class="tutorial-entry" data-review-id="tutorial.card.${t.id}">
-    <div class="tutorial-entry-visual"><span>${escapeHtml(t.model)}</span><div class="tutorial-device"><i></i><i></i></div><b>${done?'✓ 已完成':`${current}/${t.steps.length}`}</b></div>
+  const card=t=>{const photo=productDisplayImage({slug:t.model==='ZYE660'?'zya-dat-63':t.model==='ZYC100'?'zyc100-controller':''});const saved=progress[t.id]||{},done=saved.completed===true,current=Math.min(Number(saved.step||0)+1,t.steps.length);return `<article class="tutorial-entry" data-review-id="tutorial.card.${t.id}">
+    <div class="tutorial-entry-visual"><span>${escapeHtml(t.model)}</span>${photo?`<img class="tutorial-photo" alt="" loading="lazy" src="${escapeHtml(photo)}">`:'<div class="tutorial-device"><i></i><i></i></div>'}<b>${done?'✓ 已完成':`${current}/${t.steps.length}`}</b></div>
     <div class="tutorial-entry-body"><span class="eyebrow">${escapeHtml(t.tutorial_type.replaceAll('_',' '))} · ${t.duration_minutes} MIN</span><h3>${escapeHtml(t.title)}</h3><p>${escapeHtml(t.summary)}</p><div class="tutorial-entry-meta"><span>${t.steps.length} 个操作步骤</span><a class="button ${done?'ghost':'primary'}" href="#tutorial/${t.id}">${done?'重新查看':'开始指导'} →</a></div></div></article>`};
-  app.innerHTML = `<div class="page" data-module="tutorials"><span class="eyebrow">PROFESSIONAL GUIDES</span><h1 class="page-title">少读一点文字，<br><em>多完成一个动作</em></h1><p class="lead">选择产品后进入全屏任务指导。每次只看一个动作，完成进度会自动保存在当前设备。</p>
+  app.innerHTML = `<div class="page" data-module="tutorials"><span class="eyebrow">PROFESSIONAL GUIDES</span><h1 class="page-title">产品操作指导</h1><p class="lead">选择产品，按步骤完成接线和配置。全屏指导每次展示一个操作，进度自动保存在当前设备。</p>
     <div class="tutorial-tools" data-review-id="tutorials.filters"><label class="search-box"><input id="tutorial-search" placeholder="搜索产品型号或教程"></label><div class="tutorial-summary"><b>${rows.length}</b> 个教程 · <b>${rows.filter(t=>progress[t.id]?.completed).length}</b> 个已完成</div></div>
     <div class="tutorial-library" id="tutorial-library" data-review-id="tutorials.list">${rows.map(card).join('')}</div></div>`;
   $('#tutorial-search').oninput=e=>{const q=e.target.value.trim().toLowerCase();$('#tutorial-library').innerHTML=rows.filter(t=>!q||`${t.model} ${t.product_name} ${t.title} ${t.summary}`.toLowerCase().includes(q)).map(card).join('')||'<div class="empty panel">没有找到匹配的教程</div>'};
@@ -579,7 +644,7 @@ async function renderTutorial(id) {
 async function renderDownloads() {
   const {rows} = await api('/api/resources');
   const types=[...new Set(rows.map(r=>r.resource_type))],models=[...new Set(rows.map(r=>r.model))];
-  app.innerHTML = `<div class="page" data-module="downloads"><span class="eyebrow">DOWNLOAD CENTER</span><h1 class="page-title">资料不再藏在<br><em>页面的角落</em></h1><p class="lead">统一查找数据手册、尺寸图、测试报告、3D 模型、操作视频、驱动和软件包。</p>
+  app.innerHTML = `<div class="page" data-module="downloads"><span class="eyebrow">DOWNLOAD CENTER</span><h1 class="page-title">资料下载</h1><p class="lead">统一查找数据手册、尺寸图、测试报告、3D 模型、操作视频、驱动和软件包。</p>
     <div class="download-tools" data-review-id="downloads.filters"><label class="search-box"><input id="doc-search" placeholder="输入型号、文件名称或版本"></label><select id="resource-model"><option value="">全部型号</option>${models.map(model=>`<option>${escapeHtml(model)}</option>`).join('')}</select></div>
     <div class="resource-chips"><button class="filter-chip active" data-resource-filter="">全部</button>${types.map(type=>`<button class="filter-chip" data-resource-filter="${escapeHtml(type)}">${escapeHtml(resourceLabels[type]||type)}</button>`).join('')}</div>
     <div class="download-result-head"><span id="resource-count"></span><small>资料版本由产品团队统一维护</small></div><div class="resource-list" id="resource-list" data-review-id="downloads.grid"></div></div>`;
@@ -592,7 +657,7 @@ const stockStatusLabels={available:'现货可满足',partial:'部分数量需确
 function orderAccessHash(orderNo,token){return `#order/${encodeURIComponent(orderNo)}?token=${encodeURIComponent(token)}`}
 function orderTimeline(order){const steps=[['submitted','需求已提交','系统已经保存购买清单'],['processing','销售处理中','确认库存、价格和交期'],['shipped','商品已发出','物流信息已经登记'],['completed','订单已完成','订单处理流程已经结束']],current=Math.max(0,steps.findIndex(step=>step[0]===order.status));return `<div class="order-timeline ${order.status==='cancelled'?'is-cancelled':''}">${steps.map((step,index)=>`<div class="${index<=current&&order.status!=='cancelled'?'active':''}"><i>${index<current?'✓':index+1}</i><b>${step[1]}</b><span>${step[2]}</span></div>`).join('')}${order.status==='cancelled'?'<div class="active cancelled"><i>×</i><b>订单已取消</b><span>如仍需采购，可以重新加入清单。</span></div>':''}</div>`}
 function orderNextContent(order){const content={submitted:['接下来会发生什么？',['销售人员复核库存快照与交期','通过你留下的联系方式确认订单','确认后进入正式订单与发货流程']],processing:['订单正在确认中',['销售人员确认价格、数量与交期','确认完成后安排备货与发出','发货后本页会显示物流单号']],shipped:['包裹正在运输中',['复制物流单号查询运输轨迹','收货时检查包装、型号和数量','如发现异常，请保留包装并联系支持']],completed:['订单已经完成',['妥善保存产品资料与订单编号','可从产品页面查看专业指导','需要再次采购时可重新加入清单']],cancelled:['本次订单已取消',['如仍有需求，可重新加入购买清单','需要调整型号或数量可联系销售','新需求会生成独立订单编号']]};const [title,steps]=content[order.status]||content.submitted;return `<h2>${title}</h2><ol>${steps.map(step=>`<li>${step}</li>`).join('')}</ol>`}
-async function renderOrders(){const recent=JSON.parse(localStorage.getItem('zya-last-order')||'null');app.innerHTML=`<div class="page" data-module="order-lookup"><span class="eyebrow">ORDER TRACKING</span><h1 class="page-title">提交之后，<br><em>随时找回处理进度</em></h1><p class="lead">输入订单号，以及下单时填写的电话或邮箱。查询不会展示联系方式和后台成本数据。</p><div class="order-lookup-layout">
+async function renderOrders(){const recent=JSON.parse(localStorage.getItem('zya-last-order')||'null');app.innerHTML=`<div class="page" data-module="order-lookup"><span class="eyebrow">ORDER TRACKING</span><h1 class="page-title">订单进度查询</h1><p class="lead">输入订单号，以及下单时填写的电话或邮箱。查询不会展示联系方式和后台成本数据。</p><div class="order-lookup-layout">
   <form class="panel order-lookup-form" id="order-lookup-form" data-review-id="orders.lookup"><h2>查询购买需求</h2><label>订单号<input name="order_no" required placeholder="WEB-20260808..." value="${escapeHtml(recent?.order_no||'')}"></label><label>联系电话或邮箱<input name="contact" required placeholder="必须与下单时填写的一致"></label><button class="button primary">查询订单</button><p class="form-error" id="order-lookup-error"></p></form>
   <aside class="panel order-lookup-help"><span class="eyebrow">WHERE TO FIND</span><h2>在哪里找到订单号？</h2><p>提交成功后，订单号会显示在结果页面并保存在当前浏览器。也可以从销售人员发送的确认信息中找到。</p>${recent?`<a class="recent-order" href="${orderAccessHash(recent.order_no,recent.access_token)}"><span>当前浏览器最近订单</span><b>${escapeHtml(recent.order_no)}</b><small>直接查看 →</small></a>`:''}<div class="order-privacy"><b>隐私说明</b><span>查询必须同时匹配订单号与联系方式，直接访问订单则需要随机访问凭据。</span></div></aside></div></div>`;
   $('#order-lookup-form').onsubmit=async e=>{e.preventDefault();const button=$('button',e.target),error=$('#order-lookup-error');button.disabled=true;error.textContent='';try{const result=await api('/api/orders/lookup',{method:'POST',body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});localStorage.setItem('zya-last-order',JSON.stringify({order_no:result.order.order_no,access_token:result.access_token}));location.hash=orderAccessHash(result.order.order_no,result.access_token)}catch(err){error.textContent=err.message}finally{button.disabled=false}};
@@ -608,7 +673,7 @@ async function renderSupport() {
   await ensureCatalog();
   const recent=JSON.parse(localStorage.getItem('zya-last-support')||'null');
   const typeGuides={support:['请说明供电、连接方式、输入信号和实际现象','例如：使用 5V 供电，接入 1 GHz 信号后没有输出……'],sales:['请说明频率、功率、数量和期望交期','例如：需要覆盖 0.1–6 GHz，预计采购 20 件……'],custom:['请说明目标指标、接口、尺寸和使用环境','例如：需要定制 2–8 GHz、SMA 接口的小型滤波模块……']};
-  app.innerHTML = `<div class="page" data-module="support"><span class="eyebrow">CONTACT & SUPPORT</span><h1 class="page-title">把问题说清楚，<br><em>让支持更快到达</em></h1><p class="lead">选择问题类型并留下必要信息，提交后会立即生成支持单编号。</p><div class="support-layout"><section class="panel support-intro"><h2>我们可以协助你</h2><div class="feature-card"><span class="eyebrow">SALES</span><h3>售前选型与批量采购</h3><p>提供频率、功率、数量和交期，我们会协助匹配产品。</p></div><div class="feature-card"><span class="eyebrow">SUPPORT</span><h3>使用问题与故障排查</h3><p>提供型号、供电、连接方式和测试现象，可减少反复确认。</p></div><p class="support-privacy">联系方式仅用于回复本次咨询，不在客户页面公开显示。</p><form class="support-lookup" id="support-lookup-form"><h3>查询支持进度</h3><label>支持单编号<input name="ticket_no" required placeholder="SUP-20260808..." value="${escapeHtml(recent?.ticket_no||'')}"></label><label>提交时的联系方式<input name="contact" required></label><button class="button ghost" type="submit">查询进度</button><p class="form-error" id="support-lookup-error"></p>${recent?`<a class="recent-support" href="${supportAccessHash(recent.ticket_no,recent.access_token)}">打开当前浏览器最近的支持单 →</a>`:''}</form></section>
+  app.innerHTML = `<div class="page" data-module="support"><span class="eyebrow">CONTACT & SUPPORT</span><h1 class="page-title">联系我们与技术支持</h1><p class="lead">选择问题类型并留下必要信息，提交后会立即生成支持单编号。</p><div class="support-layout"><section class="panel support-intro"><h2>我们可以协助你</h2><div class="feature-card"><span class="eyebrow">SALES</span><h3>售前选型与批量采购</h3><p>提供频率、功率、数量和交期，我们会协助匹配产品。</p></div><div class="feature-card"><span class="eyebrow">SUPPORT</span><h3>使用问题与故障排查</h3><p>提供型号、供电、连接方式和测试现象，可减少反复确认。</p></div><p class="support-privacy">联系方式仅用于回复本次咨询，不在客户页面公开显示。</p><form class="support-lookup" id="support-lookup-form"><h3>查询支持进度</h3><label>支持单编号<input name="ticket_no" required placeholder="SUP-20260808..." value="${escapeHtml(recent?.ticket_no||'')}"></label><label>提交时的联系方式<input name="contact" required></label><button class="button ghost" type="submit">查询进度</button><p class="form-error" id="support-lookup-error"></p>${recent?`<a class="recent-support" href="${supportAccessHash(recent.ticket_no,recent.access_token)}">打开当前浏览器最近的支持单 →</a>`:''}</form></section>
     <section class="support-submit"><form class="panel support-form" id="support-form" data-review-id="support.form"><h2>提交咨询</h2><label>问题类型<select name="contact_type"><option value="support">技术支持</option><option value="sales">售前选型</option><option value="custom">定制需求</option></select></label><p class="support-type-hint" id="support-type-hint"></p><label>姓名<input name="name" maxlength="80" autocomplete="name" required></label><label>联系方式<input name="contact" maxlength="120" autocomplete="email" required placeholder="手机、微信或邮箱"></label><label>相关型号<select name="product_model"><option value="">暂不确定</option>${state.products.map(p=>`<option>${escapeHtml(p.model)}</option>`).join('')}</select></label><label>问题描述<textarea name="message" rows="6" minlength="10" maxlength="2000" required></textarea><span class="field-meta"><span>至少填写 10 个字</span><span id="support-message-count">0 / 2000</span></span></label><p class="form-error" id="support-error" role="alert"></p><button class="button primary" type="submit">提交问题</button></form>
     <div class="panel support-result" id="support-result" hidden tabindex="-1"><span class="support-result-icon">✓</span><span class="eyebrow">SUBMITTED</span><h2>咨询已经提交</h2><p>支持单编号</p><strong id="support-ticket-id"></strong><p>我们会通过你填写的联系方式回复，也可以随时返回查看处理状态。</p><div class="support-result-actions"><a class="button primary" id="support-track-link" href="#support">查看处理进度</a><button class="button ghost" type="button" id="support-again">再提交一个问题</button></div></div></section></div></div>`;
   const form=$('#support-form'),type=$('[name="contact_type"]',form),message=$('[name="message"]',form),hint=$('#support-type-hint'),count=$('#support-message-count'),error=$('#support-error'),resultPanel=$('#support-result');
@@ -904,11 +969,17 @@ async function route() {
     const matched=state.products.find(p=>p.model.toUpperCase()===requested||p.material_code.toUpperCase()===requested);
     location.hash=matched?`#product/${matched.slug}`:'#products'; return;
   }
-  const value=(location.hash||'#home').slice(1);state.zyaSerialCleanup?.();state.route='#'+value;const adminView=value==='admin'||value==='analytics';document.body.classList.toggle('admin-view',adminView);$('.brand small').textContent=adminView?'运营管理工作区':'产品数字服务平台';app.innerHTML='<div class="loading-page"><span class="loader"></span></div>'; window.scrollTo(0,0);
+  const value=(location.hash||'#home').slice(1);state.zyaSerialCleanup?.();state.route='#'+value;const adminView=value==='admin'||value==='analytics';document.body.classList.toggle('admin-view',adminView);$('.brand small').textContent=adminView?'运营管理工作区':'智行远航科技';app.innerHTML='<div class="loading-page"><span class="loader"></span></div>'; window.scrollTo(0,0);
+  const section = ({product:'products',tutorial:'tutorials',order:'orders','support-ticket':'support'})[value.split('/')[0]] || value.split('/')[0];
+  $$('.desktop-nav a, .mobile-nav a').forEach(link => {
+    if (link.hash === '#' + section) link.setAttribute('aria-current','page');
+    else link.removeAttribute('aria-current');
+  });
+  setMenu(false);
   try {
     if(value==='home') await renderHome(); else if(value==='products') await renderProducts(); else if(value.startsWith('products/category/')) await renderProducts(decodeURIComponent(value.slice('products/category/'.length))); else if(value==='compare') await renderCompare(); else if(value.startsWith('product/')) await renderProduct(value.split('/')[1]); else if(value.startsWith('tutorial/')) await renderTutorial(value.split('/')[1]); else if(value.startsWith('order/')) await renderOrder(value); else if(value==='orders') await renderOrders(); else if(value==='selector') await renderSelector(); else if(value==='tutorials') await renderTutorials(); else if(value==='downloads') await renderDownloads(); else if(value.startsWith('support-ticket/')) await renderSupportTicket(value); else if(value==='support') await renderSupport(); else if(value==='zya1000'){location.hash='#product/zyc100-controller';return} else if(value==='analytics') await renderAnalytics(); else if(value==='admin') await renderAdmin(); else renderNotFound();
   } catch(err) { app.innerHTML=`<div class="page"><span class="eyebrow">LOAD ERROR</span><h1>页面加载失败</h1><p>${escapeHtml(err.message)}</p><button class="button primary" onclick="location.reload()">重新加载</button></div>`; }
-  $('#mobile-nav').classList.remove('open'); setTimeout(drawAnnotationMarks,0);
+  setTimeout(drawAnnotationMarks,0);
 }
 
 document.addEventListener('click', e => {
@@ -938,8 +1009,20 @@ $('#checkout-form').addEventListener('submit', async e => {
 });
 $$('[data-cancel-checkout]').forEach(button=>button.onclick=()=>{$('#checkout-error').textContent='';$('#checkout-dialog').close()});
 $('#cart-toggle').onclick=openCart; $('#backdrop').onclick=closeCart; $('[data-close-drawer]').onclick=closeCart;
-$('#menu-toggle').onclick=()=>$('#mobile-nav').classList.toggle('open');
-$('#theme-toggle').onclick=e=>{e.stopPropagation();const panel=$('#theme-panel'),open=!panel.classList.contains('open');panel.classList.toggle('open',open);panel.setAttribute('aria-hidden',String(!open));e.currentTarget.setAttribute('aria-expanded',String(open));updateThemeControls()};
+function setMenu(open) {
+  $('#mobile-nav').classList.toggle('open', open);
+  $('#menu-toggle').setAttribute('aria-expanded', String(open));
+  $('#menu-toggle').setAttribute('aria-label', open ? '关闭导航菜单' : '打开导航菜单');
+}
+$('#menu-toggle').onclick=()=>setMenu(!$('#mobile-nav').classList.contains('open'));
+document.addEventListener('click', e => { if (!e.target.closest('#menu-toggle')) setMenu(false); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && $('#mobile-nav').classList.contains('open')) {
+    setMenu(false);
+    $('#menu-toggle').focus();
+  }
+});
+$('#theme-toggle').onclick=e=>{setMenu(false);e.stopPropagation();const panel=$('#theme-panel'),open=!panel.classList.contains('open');panel.classList.toggle('open',open);panel.setAttribute('aria-hidden',String(!open));e.currentTarget.setAttribute('aria-expanded',String(open));updateThemeControls()};
 $('.theme-panel-close').onclick=closeThemePanel;
 $$('[data-theme-choice]').forEach(button=>button.onclick=()=>{applyTheme(button.dataset.themeChoice);closeThemePanel()});
 $('#theme-panel').onclick=e=>e.stopPropagation();
