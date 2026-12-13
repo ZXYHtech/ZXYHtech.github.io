@@ -159,34 +159,58 @@ html[data-theme] .shop-home.page {
   .shop-actions { gap:8px; }
 }
 @media(max-width:720px) {
+  .shop-home { --store-width:min(100% - 32px,540px); }
+  .shop-home > * { width:var(--store-width); }
   .shop-hero { grid-template-columns:minmax(0,1fr); }
-  .shop-hero-copy { padding:34px 0 0; text-align:center; }
+  .shop-hero-copy { padding:26px 0 0; text-align:center; }
   .shop-kicker,.shop-actions { justify-content:center; }
   .shop-kicker { font-size:12px; gap:6px; }
   .shop-kicker svg { width:23px; height:23px; }
-  .shop-hero h1 { font-size:clamp(40px,11.4vw,54px); margin:12px 0 15px; }
-  .shop-hero-copy p { margin:auto; font-size:15px; max-width:23em; text-wrap:balance; }
-  .shop-actions { margin-top:19px; gap:12px; }
-  .shop-actions .button { height:44px; padding-inline:17px; }
-  .rf-stage { width:min(100%,460px); margin:auto; height:clamp(295px,80vw,380px); }
-  .rf-board { width:68%; }
-  .rf-note { font-size:10px; }
+  .shop-hero h1 { font-size:clamp(36px,10.6vw,52px); line-height:1.16; margin:11px 0 12px; }
+  .shop-hero-copy p { margin:auto; font-size:clamp(14px,3.8vw,16px); line-height:1.7; }
+  .shop-actions { margin:18px auto 0; gap:12px; max-width:316px; }
+  .shop-actions .button { height:46px; flex:1; padding-inline:8px; gap:8px; font-size:15px; }
+  .rf-stage { width:min(100%,440px); margin:auto; height:clamp(252px,72vw,336px); }
+  .rf-board { width:65%; margin-top:-5%; }
+  .rf-note { font-size:11px; }
   .rf-note b { font-size:12px; }
-  .rf-note.band { left:1%; top:12%; }
-  .rf-note.precision { right:1%; bottom:26%; }
-  .rf-caption { bottom:3%; font-size:12px; }
+  .rf-note.band { left:0; top:10%; }
+  .rf-note.precision { right:0; bottom:25%; }
+  .rf-caption { bottom:2%; font-size:12px; gap:8px; padding:6px; }
   .rf-caption strong { font-size:14px; }
   .signal-field { left:-56%; width:210%; }
-  .shop-shortcuts { padding:24px 0; }
-  .shortcut-art { width:36px; height:38px; border-radius:10px; }
-  .shortcut-art svg { width:22px; height:22px; }
+  .shop-shortcuts {
+    position:relative; grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:1px; padding:0; margin-top:16px; overflow:hidden;
+    border-radius:18px; background:var(--line); border:1px solid var(--line);
+    box-shadow:0 6px 20px #30205108;
+  }
+  .shop-shortcuts > a:nth-child(n) {
+    display:grid; grid-template-columns:26px 1fr; align-items:center;
+    gap:4px 7px; padding:15px clamp(10px,3.6vw,19px);
+    border:0; background:var(--panel);
+  }
+  .shop-shortcuts a:focus-visible { outline-offset:-3px; }
+  .shop-shortcuts a:active { background:var(--panel2); }
+  .shop-shortcuts a > span:not(.shortcut-art) { display:contents; }
+  .shortcut-art { width:24px; height:25px; background:transparent; }
+  .shortcut-art svg { width:21px; height:21px; }
   .shop-shortcuts strong { font-size:15px; }
-  .shop-shortcuts small { font-size:11px; }
-  .shop-shortcuts a { padding-inline:12px 0; gap:8px; }
-  .shop-config-result { padding:18px; }
-  .shop-scenarios { display:grid; }
+  .shop-shortcuts small { grid-column:1/-1; font-size:12px; margin:0; }
+  .shop-section { margin-top:28px; }
+  .shop-section .section-head { margin-bottom:14px; }
+  .shop-section h2 { font-size:22px; }
+  .shop-section .section-head a { font-size:13px; }
+  .shop-config { gap:16px; padding:16px; border-radius:18px; }
+  .shop-config p { font-size:14px; line-height:1.75; margin-top:8px; }
+  .shop-config-result { padding:16px; }
+  .shop-config-result h3 { font-size:18px; text-wrap:balance; }
+  .shop-scenarios { display:grid; gap:6px; margin-top:14px; grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .shop-scenarios span { text-align:center; font-size:13px; padding:8px 1px; line-height:1.6; }
+  .shop-scenarios span i { display:block; font-size:0; }
 }
-@media(max-width:380px) {
-  .shop-shortcuts a { flex-direction:column; text-align:center; padding:0; }
-  .shop-actions .button { padding-inline:12px; }
+.shop-scenarios i { font-style:normal; }
+@media(max-width:350px) {
+  .shop-shortcuts > a:nth-child(n) { padding-inline:9px; }
+  .shop-shortcuts small { font-size:11px; }
 }

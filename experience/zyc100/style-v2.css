@@ -5,3 +5,21 @@
 .cable:disabled { opacity:1; color:#596d80; background:#f8fafc; }
 .cable[data-connection="removed"] { color:#5344bc; border-color:#b8b0ed; }
 @media(max-width:320px) { .cable { font-size:10px; } }
+
+/* A swipe over the device should scroll the product page. Horizontal
+   gestures on the lever continue to select the adjacent keys. */
+.public-demo canvas { touch-action:pan-y pinch-zoom; }
+.public-demo .cable, .public-demo .battery { touch-action:manipulation; min-height:44px; }
+@media(max-width:650px) {
+  .public-demo main { padding:8px; gap:10px; }
+  .public-demo .stage { max-width:320px; }
+  .public-demo .power { margin:5px 0 8px; font-size:12px; }
+  .public-demo aside { display:flex; flex-direction:column; padding:14px; border-radius:15px; box-shadow:none; }
+  .public-demo aside h2 { font-size:17px; margin:0; }
+  .public-demo .muted { margin:8px 0 0; color:#536579; line-height:1.65; }
+  .public-demo .battery { margin:0 0 10px; order:-2; }
+  .public-demo .keys { order:-1; margin-bottom:16px; }
+  .public-demo .keys button { min-width:0; padding:8px 2px; }
+  .public-demo .keys span { font-size:11px; }
+  .public-demo kbd { width:36px; height:34px; font-size:18px; }
+}
