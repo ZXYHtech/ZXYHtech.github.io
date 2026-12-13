@@ -315,3 +315,11 @@ html[data-theme="cosy"] .resource-info :is(h3,small) { white-space:normal; overf
   .detail-copy .subtitle,.product-card .product-body p,body > footer > small { text-wrap:balance; }
   html[data-theme] .product-card .product-body p { text-wrap:balance; }
 }
+
+/* Product pages share one resource list. */
+@media (min-width:801px) {
+  .product-ecosystem .ecosystem-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+.controller-console-inline .controller-start-flow { margin:12px 0; padding:14px 18px; }
+.controller-start-flow summary { cursor:pointer; font-weight:600; }
+.controller-console-inline > a.compact { margin-bottom:12px; }

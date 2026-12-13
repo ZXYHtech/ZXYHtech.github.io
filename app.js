@@ -59,7 +59,7 @@ const productDisplayImage = product => PRODUCT_DISPLAY_IMAGES[product?.slug]
   : resolveContentUrl(product?.image_url || '');
 if (launchParams.get('embed') === 'zya1000') document.body.classList.add('embed-mode');
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-addEventListener('load',()=>navigator.serviceWorker.register(sitePath('service-worker.js?v=1.40.1'),{updateViaCache:'none'}).catch(()=>{}));
+addEventListener('load',()=>navigator.serviceWorker.register(sitePath('service-worker.js?v=1.40.2'),{updateViaCache:'none'}).catch(()=>{}));
 }
 function updateOnlineState(){document.body.classList.toggle('is-offline',!navigator.onLine)}
 addEventListener('online',updateOnlineState);addEventListener('offline',updateOnlineState);updateOnlineState();
@@ -119,9 +119,12 @@ const resourceIcons={datasheet:'DS',drawing:'DWG',report:'RPT',software:'ZIP',fi
 function resourceCard(resource,{showProduct=true}={}) {
   const type=resource.resource_type||resource.doc_type||resource.asset_type||'document',available=resource.available!==false&&Boolean(resource.url||resource.asset_url||resource.file_url),rawUrl=resource.url||resource.asset_url||resource.file_url||'',url=resolveContentUrl(rawUrl),mime=resource.mime_type||'',previewable=mime.startsWith('image/')||mime.startsWith('video/')||mime==='application/pdf'||/\.(html?|pdf|png|jpe?g|webp|mp4|webm)$/i.test(rawUrl),size=resource.source==='asset'?formatBytes(resource.file_size):String(resource.file_size||'大小待补充');
   if(!available)return '';
+  const release=/^https:\/\/gitee\.com\/[^/]+\/[^/]+\/releases\/?$/i.test(rawUrl);
+  const online=/\.html?$/i.test(rawUrl);
+  const action=release?'查看发布页 ↗':online?'在线阅读 ↗':'';
   return `<article class="resource-card" data-resource-type="${escapeHtml(type)}" data-review-id="resource.${escapeHtml(resource.resource_id||`${type}-${resource.id}`)}">
     <div class="resource-icon">${escapeHtml(resourceIcons[type]||'FILE')}</div><div class="resource-info">${showProduct?`<span class="eyebrow">${escapeHtml(resource.model||'')} · ${escapeHtml(resourceLabels[type]||type)}</span>`:`<span class="eyebrow">${escapeHtml(resourceLabels[type]||type)}</span>`}<h3>${escapeHtml(resource.title||resource.original_name||'产品资源')}</h3><p>版本 ${escapeHtml(resource.version||'1.0')} · ${escapeHtml(resource.language||'通用')} · ${escapeHtml(size)}</p>${resource.original_name?`<small>${escapeHtml(resource.original_name)}</small>`:''}</div>
-    <div class="resource-actions">${(previewable?`<a class="button ghost compact" href="${escapeHtml(url)}" target="_blank" rel="noopener">预览</a>`:'')+`<a class="button secondary compact" href="${escapeHtml(url)}" download="${escapeHtml(resource.original_name||'')}">下载 ⇩</a>`}</div></article>`;
+    <div class="resource-actions">${action?`<a class="button secondary compact" href="${escapeHtml(url)}" target="_blank" rel="noopener">${action}</a>`:(previewable?`<a class="button ghost compact" href="${escapeHtml(url)}" target="_blank" rel="noopener">预览</a>`:'')+`<a class="button secondary compact" href="${escapeHtml(url)}" download="${escapeHtml(resource.original_name||'')}">下载 ⇩</a>`}</div></article>`;
 }
 let staticCatalogPromise=null;
 async function loadStaticCatalog(){
@@ -476,29 +479,11 @@ function relatedProductsFor(product){
   return [...preferred,...fallback].slice(0,3);
 }
 function ecosystemLinks(product){
-  const isController=product.slug==='zyc100-controller',isAttenuator=product.slug==='zya-dat-63';
-  if(!isController&&!isAttenuator)return '';
-  return `<section class="product-ecosystem" data-review-id="product.${escapeHtml(product.slug)}.ecosystem"><div class="section-head"><div><span class="eyebrow">PRODUCT ECOSYSTEM</span><h2>控制器、模块与上位机协同使用</h2></div><p>相关入口按实际组合关系连接</p></div><div class="ecosystem-grid">
-    <a href="#product/${isController?'zya-dat-63':'zyc100-controller'}"><span>${isController?'RF MODULE':'CONTROLLER'}</span><b>${isController?'ZYE660 数字衰减模块':'ZYC100 射频测试控制器'}</b><p>${isController?'由 ZYC100 完成衰减设置、扫描和自动化控制。':'连接 ZYE660，实现本机操作与上位机统一控制。'}</p><i>查看产品 →</i></a>
+  if(product.slug!=='zya-dat-63')return '';
+  return `<section class="product-ecosystem" data-review-id="product.${escapeHtml(product.slug)}.ecosystem"><div class="section-head"><div><span class="eyebrow">PRODUCT ECOSYSTEM</span><h2>配套控制器与上位机</h2></div></div><div class="ecosystem-grid">
+    <a href="#product/zyc100-controller"><span>CONTROLLER</span><b>ZYC100 射频测试控制器</b><p>连接 ZYE660，实现本机操作与上位机统一控制。</p><i>查看产品 →</i></a>
 <a href="${sitePath('zya1000-console.html?v=1.39.0')}" target="_blank" rel="noopener"><span>WEB CONSOLE</span><b>ZYA1000 网页上位机</b><p>设备发现、多设备同步、补偿数据、日志和自动化测试。</p><i>打开网页版上位机 →</i></a>
-    <a href="#downloads"><span>DOCUMENTS</span><b>说明书、固件与软件</b><p>资料由 Pages 静态站和 Gitee 发布页提供，按型号集中查找。</p><i>前往下载中心 →</i></a>
   </div></section>`;
-}
-function controllerEntryHub(product){
-  if(product.slug!=='zyc100-controller')return '';
-  const serialReady='serial' in navigator;
-  return `<section class="controller-entry-hub" data-review-id="product.zyc100.controller-center">
-    <div class="controller-entry-head"><div><span class="eyebrow">CONTROLLER WORKSPACE</span><h2>ZYC100 使用与资料入口</h2><p>从购买前体验、真实设备控制到说明书、固件与离线软件，都可以从这里进入。</p></div><span class="serial-ready ${serialReady?'on':''}">${serialReady?'● 当前浏览器支持串口直连':'○ 当前浏览器不支持 Web Serial'}</span></div>
-    <div class="controller-entry-grid">
-<a class="primary-entry" href="${sitePath('zya1000-console.html?v=1.39.0')}" target="_blank" rel="noopener"><span>WEB APP</span><b>打开网页版上位机</b><p>连接 USB CDC，控制衰减、多设备同步并执行自动化时间线。</p><i>进入全功能控制台 →</i></a>
-<a href="${sitePath('zya1000-console.html?v=1.39.0&embed=compact')}" target="_blank" rel="noopener"><span>QUICK CONTROL</span><b>快速衰减控制</b><p>只保留衰减值和实时通信日志，适合现场快速调整。</p><i>打开紧凑模式 →</i></a>
-      <a href="${sitePath('legacy/ZYC100_Manual_V5.0.html')}" target="_blank" rel="noopener"><span>CONTROLLER MANUAL</span><b>ZYC100 在线说明书</b><p>查看接口、按键、本机操作、AT 指令和模块连接方法。</p><i>查看控制器说明书 →</i></a>
-      <a href="${sitePath('legacy/ZYA1000_User_Manual.html')}" target="_blank" rel="noopener"><span>SOFTWARE MANUAL</span><b>ZYA1000 使用说明</b><p>查看设备发现、补偿参数、多设备控制和自动化测试流程。</p><i>查看软件说明书 →</i></a>
-      <a href="https://gitee.com/ZXYHtech/zyc100/releases" target="_blank" rel="noopener"><span>FIRMWARE</span><b>控制器固件发布</b><p>获取 ZYC100 固件、版本说明及升级文件。</p><i>前往 Gitee →</i></a>
-      <a href="https://gitee.com/ZXYHtech/zya1000/releases" target="_blank" rel="noopener"><span>OFFLINE APP</span><b>下载离线版上位机</b><p>用于不支持 Web Serial 的浏览器或需要长期离线运行的电脑。</p><i>下载桌面软件 →</i></a>
-    </div>
-    <div class="controller-start-flow"><b>快速开始</b><ol><li>断电连接 ZYE660 等兼容模块</li><li>用 USB 数据线连接电脑</li><li>打开网页版上位机并授权串口</li><li>确认设备状态后开始控制</li></ol><a href="#product/zya-dat-63">查看配套 ZYE660 →</a></div>
-  </section>`;
 }
 function controllerSimulatorEmbed(product){
   if(product.slug!=='zyc100-controller')return '';
@@ -507,7 +492,12 @@ function controllerSimulatorEmbed(product){
 function controllerConsoleEmbed(product){
   if(product.slug!=='zyc100-controller')return '';
   return `<section class="controller-console-inline" data-review-id="product.zyc100.web-console">
-<div class="section-head"><div><span class="eyebrow">WEB SERIAL CONTROL</span><h2>网页衰减控制</h2><p>连接控制器后，仅显示衰减控制和实时通信日志。</p></div><a class="button primary" href="${sitePath('zya1000-console.html?v=1.39.0')}" target="_blank" rel="noopener">进入全屏上位机 →</a></div>
+<div class="section-head"><div><span class="eyebrow">WEB SERIAL CONTROL</span><h2>网页衰减控制</h2><p>在这里调节衰减并查看通信日志。全屏上位机支持多设备同步、补偿设置和自动化测试。</p></div><a class="button primary" href="${sitePath('zya1000-console.html?v=1.39.0')}" target="_blank" rel="noopener">进入全屏上位机 →</a></div>
+<details class="controller-start-flow"><summary>连接指南 · ${'serial' in navigator?'当前浏览器支持串口直连':'当前浏览器不支持串口直连'}</summary>
+<ol><li>断电后连接 ZYE660 等兼容模块</li><li>用 USB 数据线连接电脑</li><li>在网页上位机中授权串口</li><li>确认设备状态后开始控制</li></ol>
+<p>无法使用网页串口时，可在本页产品资料中获取 ZYA1000 离线版。</p>
+<a href="#product/zya-dat-63">查看配套 ZYE660 →</a></details>
+<a class="button ghost compact" target="_blank" rel="noopener" href="${sitePath('zya1000-console.html?v=1.39.0&embed=compact')}">单独打开紧凑模式 ↗</a>
 <iframe data-zya-compact src="${sitePath('zya1000-console.html?v=1.39.0&embed=compact')}" title="ZYA1000 快速衰减控制" allow="serial" loading="lazy"></iframe>
   </section>`;
 }
@@ -536,12 +526,11 @@ async function renderProduct(slug) {
     ${product.slug==='zyc100-controller' && window.zyc100Story ? window.zyc100Story() : ''}
     ${controllerSimulatorEmbed(product)}
     ${controllerConsoleEmbed(product)}
-    ${controllerEntryHub(product)}
     ${product.attenuator ? attenuatorCalculator(product) : ''}
     ${product.model==='ZYE660'?zye660Essentials():''}
     <section id="tutorial-section" style="margin-top:90px" data-review-id="product.${product.slug}.tutorial"><div class="section-head"><div><span class="eyebrow">QUICK START</span><h2>跟着步骤完成第一次使用</h2></div><p>约 ${product.tutorials[0]?.duration_minutes || 3} 分钟</p></div>
       <div class="product-guide-layout"><div class="panel steps">${(product.tutorials[0]?.steps || []).map(s=>`<div class="step"><h4>${escapeHtml(s.title)}</h4><p>${escapeHtml(s.body)}</p></div>`).join('')}</div>${product.tutorials[0]?`<aside class="panel product-guide-cta"><span class="eyebrow">INTERACTIVE MODE</span><h3>一次只完成一个动作</h3><p>进入视觉操作模式，逐步确认并自动保存进度。</p><a class="button primary" href="#tutorial/${product.tutorials[0].id}">开始交互指导 →</a></aside>`:''}</div></section>
-    ${publicResources.length?`<section id="document-section" style="margin-top:70px" data-review-id="product.${product.slug}.documents"><div class="section-head"><div><span class="eyebrow">DOWNLOADS</span><h2>产品资料与资源</h2></div><a href="#downloads">打开下载中心 →</a></div><div class="resource-list">${publicResources.map(r=>resourceCard(r,{showProduct:false})).join('')}</div></section>`:''}
+    ${publicResources.length?`<section id="document-section" style="margin-top:70px" data-review-id="product.${product.slug}.documents"><div class="section-head"><div><span class="eyebrow">DOWNLOADS</span><h2>${escapeHtml(product.model)} 产品资料</h2></div><a href="#downloads">查看全部型号资料 →</a></div><div class="resource-list">${publicResources.map(r=>resourceCard(r,{showProduct:false})).join('')}</div></section>`:''}
     ${ecosystemLinks(product)}
     ${relatedProducts.length?`<section class="product-discovery" data-review-id="product.${product.slug}.related"><div class="section-head"><div><span class="eyebrow">BUILD YOUR RF CHAIN</span><h2>继续搭建完整射频链路</h2></div><a href="#products">查看全部产品 →</a></div><div class="product-grid">${relatedProducts.map(productCard).join('')}</div></section>`:''}
     ${previousRecent.length?`<section class="product-history" data-review-id="product.${product.slug}.history"><div class="section-head"><div><span class="eyebrow">BACK TO RECENT</span><h2>刚才看过的产品</h2></div></div><div class="recent-product-list">${previousRecent.map(compactProductLink).join('')}</div></section>`:''}
