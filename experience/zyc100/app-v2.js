@@ -37,9 +37,12 @@ function releaseKeys() {
 }
 
 // The same travel coordinate drives the plug sprite, power and firmware input.
-// The port starts at canvas y=536. The tip and shoulder are at sprite y=431 and 347.
+// The image atlas puts the plug's rounded housing lip at row 359.
+// Only the narrower metal tongue (rows 359–431) can enter the socket.
+const portY = 536;
+const housingLip = 359;
 const unpluggedY = -15;
-const seatedY = 536 - 347;
+const seatedY = portY - housingLip;
 const contactY = seatedY - 16;
 const cable = {y: seatedY, connected: true, movement: null};
 
@@ -181,12 +184,19 @@ function drawDisplay() {
   ctx.imageSmoothingEnabled = true;
 }
 
+function drawCable() {
+  const y = Math.max(unpluggedY, Math.min(seatedY, cable.y));
+  if (y > 0) ctx.drawImage(hardware, 590, 20, 76, 100, 420, 0, 76, y + 1);
+  // Crop at the socket plane before compositing, even if the chassis has
+  // translucent pixels. Matching source and destination sizes keeps the plug rigid.
+  const visibleHeight = Math.min(445, portY - y);
+  ctx.drawImage(hardware, 170, 0, 914, visibleHeight, 0, y, 914, visibleHeight);
+}
+
 function render(frameTime) {
   advanceCable(frameTime);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  if (cable.y > 0) ctx.drawImage(hardware, 590, 20, 76, 100, 420, 0, 76, cable.y + 1);
-  // Only the cord changes length. Draw the rigid plug behind the fixed chassis.
-  ctx.drawImage(hardware, 170, 0, 914, 445, 0, cable.y, 914, 445);
+  drawCable();
   ctx.save();
   ctx.translate(457, 1060 - (down[1] ? 5 : 0));
   ctx.rotate((Number(down[0]) - Number(down[2])) * 16 * Math.PI / 180);

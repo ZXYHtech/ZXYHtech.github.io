@@ -59,7 +59,7 @@ const productDisplayImage = product => PRODUCT_DISPLAY_IMAGES[product?.slug]
   : resolveContentUrl(product?.image_url || '');
 if (launchParams.get('embed') === 'zya1000') document.body.classList.add('embed-mode');
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-addEventListener('load',()=>navigator.serviceWorker.register(sitePath('service-worker.js?v=1.39.0'),{updateViaCache:'none'}).catch(()=>{}));
+addEventListener('load',()=>navigator.serviceWorker.register(sitePath('service-worker.js?v=1.39.1'),{updateViaCache:'none'}).catch(()=>{}));
 }
 function updateOnlineState(){document.body.classList.toggle('is-offline',!navigator.onLine)}
 addEventListener('online',updateOnlineState);addEventListener('offline',updateOnlineState);updateOnlineState();
@@ -502,7 +502,7 @@ function controllerEntryHub(product){
 }
 function controllerSimulatorEmbed(product){
   if(product.slug!=='zyc100-controller')return '';
-  return `<section id="zyc100-experience" class="zya-embedded-console zyc100-experience" data-review-id="product.zyc100-controller.simulator"><div class="section-head"><div><span class="eyebrow">TRY BEFORE YOU BUY</span><h2>先体验，后购买</h2><p>购买前先操作机身拨杆、菜单和 Type-C 插拔，确认交互方式是否符合使用习惯；这里是仿真体验，不连接真实设备或电脑串口。</p></div><a class="button secondary" href="${sitePath('experience/zyc100/?v=1.39.0')}" target="_blank" rel="noopener">打开独立体验 →</a></div><iframe data-zyc100-demo src="${sitePath('experience/zyc100/?v=1.39.0')}" title="ZYC100 购买前在线体验" allow="serial 'none'" loading="lazy"></iframe></section>`;
+  return `<section id="zyc100-experience" class="zya-embedded-console zyc100-experience" data-review-id="product.zyc100-controller.simulator"><div class="section-head"><div><span class="eyebrow">TRY BEFORE YOU BUY</span><h2>先体验，后购买</h2><p>购买前先操作机身拨杆、菜单和 Type-C 插拔，确认交互方式是否符合使用习惯；这里是仿真体验，不连接真实设备或电脑串口。</p></div><a class="button secondary" href="${sitePath('experience/zyc100/?v=1.39.1')}" target="_blank" rel="noopener">打开独立体验 →</a></div><iframe data-zyc100-demo src="${sitePath('experience/zyc100/?v=1.39.1')}" title="ZYC100 购买前在线体验" allow="serial 'none'" loading="lazy"></iframe></section>`;
 }
 function controllerConsoleEmbed(product){
   if(product.slug!=='zyc100-controller')return '';
