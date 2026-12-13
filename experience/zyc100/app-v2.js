@@ -21,7 +21,29 @@ let battery = false;
 const powered = () => battery || cable.connected;
 const keys = [...document.querySelectorAll('[data-key]')];
 const down = [false, false, false];
-let gesture, holdTimer, tapTimer;
+let gesture, holdTimer;
+// Keep short touches visible to the firmware across debounce scans.
+// Count actual ticks so a stalled frame cannot swallow a press or release.
+const presses = [];
+let gap = 0;
+function press(index) {
+  const token = {index, held: true, ticks: 0};
+  presses.push(token);
+  if (presses.length === 1 && !gap) setKey(index, true);
+  return token;
+}
+
+function scanTouches() {
+  if (gap && --gap) return;
+  const current = presses[0];
+  if (!current) return;
+  if (!current.ticks) setKey(current.index, true);
+  if (++current.ticks > 12 && !current.held) {
+    setKey(current.index, false);
+    presses.shift();
+    gap = 7;
+  }
+}
 
 function setKey(index, pressed) {
   down[index] = pressed && powered();
@@ -31,7 +53,7 @@ function setKey(index, pressed) {
 
 function releaseKeys() {
   clearTimeout(holdTimer);
-  clearTimeout(tapTimer);
+  presses.length = gap = 0;
   gesture = null;
   keys.forEach((_, index) => setKey(index, false));
 }
@@ -96,50 +118,57 @@ function advanceCable(frameTime) {
 cableButton.onclick = toggleCable;
 batteryButton.onclick = toggleBattery;
 keys.forEach((button, index) => {
+  let touch;
   button.onpointerdown = e => {
-    if (!powered()) return;
+    if (!powered() || !e.isPrimary || e.button !== 0) return;
     button.setPointerCapture(e.pointerId);
-    setKey(index, true);
+    touch = {id: e.pointerId, token: press(index)};
   };
-  button.onpointerup = button.onpointercancel = button.onlostpointercapture = () => setKey(index, false);
+  button.onpointerup = button.onpointercancel = button.onlostpointercapture = e => {
+    if (touch?.id !== e.pointerId) return;
+    touch.token.held = false;
+    touch = null;
+  };
 });
 
 function lever(event) {
   const box = canvas.getBoundingClientRect();
   const x = (event.clientX - box.left) * canvas.width / box.width;
   const y = (event.clientY - box.top) * canvas.height / box.height;
-  return {inside: x >= 365 && x <= 549 && y >= 1085 && y <= 1170, index: x < 430 ? 0 : x > 484 ? 2 : 1};
+  const mobile = event.pointerType !== 'mouse';
+  const inside = mobile ? x >= 310 && x <= 604 && y >= 1040 && y <= 1200
+                        : x >= 365 && x <= 549 && y >= 1085 && y <= 1170;
+  const center = mobile ? 38 : 27;
+  return {inside, index: x < 457 - center ? 0 : x > 457 + center ? 2 : 1};
 }
 canvas.onpointerdown = e => {
   const {inside, index} = lever(e);
-  if (!powered() || !inside) return;
+  if (!powered() || !inside || !e.isPrimary || e.button !== 0) return;
   e.preventDefault();
   canvas.setPointerCapture(e.pointerId);
-  releaseKeys();
-  gesture = {id: e.pointerId, index, slid: false};
-  if (index !== 1) setKey(index, true);
-  else holdTimer = setTimeout(() => { if (gesture?.index === 1) setKey(1, true); }, 180);
+  gesture = {id: e.pointerId, index, x: e.clientX, slid: false};
+  if (index !== 1) gesture.token = press(index);
+  else holdTimer = setTimeout(() => { gesture.token = press(1); }, 150);
 };
 canvas.onpointermove = e => {
   const {inside, index} = lever(e);
   canvas.style.cursor = inside && powered() ? 'pointer' : 'default';
-  if (gesture?.id !== e.pointerId || index === gesture.index) return;
+  if (gesture?.id !== e.pointerId || index === gesture.index ||
+      Math.abs(e.clientX - gesture.x) < 6) return;
   clearTimeout(holdTimer);
-  setKey(gesture.index, false);
+  if (gesture.token) gesture.token.held = false;
+  gesture.x = e.clientX;
   gesture.index = index;
   gesture.slid = true;
-  if (index !== 1) setKey(index, true);
+  gesture.token = index === 1 ? null : press(index);
 };
-canvas.onpointerup = e => {
+canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = e => {
   if (gesture?.id !== e.pointerId) return;
-  const tap = gesture.index === 1 && !gesture.slid && !down[1];
-  releaseKeys();
-  if (tap) {
-    setKey(1, true);
-    tapTimer = setTimeout(() => setKey(1, false), 100);
-  }
+  clearTimeout(holdTimer);
+  if (gesture.token) gesture.token.held = false;
+  else if (!gesture.slid && e.type === 'pointerup') press(1).held = false;
+  gesture = null;
 };
-canvas.onpointercancel = canvas.onlostpointercapture = () => { if (gesture) releaseKeys(); };
 const keyMap = {d:0, ArrowLeft:0, c:1, Enter:1, ' ':1, b:2, ArrowRight:2};
 const keyName = e => e.key.length === 1 ? e.key.toLowerCase() : e.key;
 window.addEventListener('keydown', e => {
@@ -213,7 +242,10 @@ try {
   firmware._sim_init();
   updateControls();
   byId('notice').textContent = '固件已就绪。可直接使用按键或插拔线缆。';
-  setInterval(() => firmware._sim_tick(Math.floor(performance.now()), +battery, +cable.connected, 0), 10);
+  setInterval(() => {
+    scanTouches();
+    firmware._sim_tick(Math.floor(performance.now()), +battery, +cable.connected, 0);
+  }, 10);
   requestAnimationFrame(render);
 } catch (error) {
   byId('notice').textContent = '固件加载失败：' + error.message;
